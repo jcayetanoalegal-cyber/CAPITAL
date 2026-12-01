@@ -1,0 +1,131 @@
+// Inicio: patrimonio, liquidez, disponible, reservado, deuda, obligaciones, periodo, flujo de caja y objetivos.
+import { position, results, obligationsPending, fundBalance } from '../ledger.js';
+import { budgetReport, cashflow } from '../budget.js';
+import { overlaps, eventsIn, cityOn } from '../calendar.js';
+import { fmt, rateToString } from '../money.js';
+import { fmtDate, addDays, diffDays, monthStart, monthEnd } from '../dates.js';
+import { money, esc, bar } from '../ui.js';
+import { PERIODS } from '../app.js';
+
+const STAGES = { 1: 'Etapa I · Saneamiento financiero', 2: 'Etapa II · Estabilización', 3: 'Etapa III · Capitalización' };
+
+export function alerts(s, today) {
+  const out = [];
+  const p = position(s, today);
+  if (p.pending.length) out.push({ level: 'warn', html: `<b>Faltan saldos de ${p.pending.length} cuenta(s)</b> (${p.pending.map((a) => esc(a.name)).join(', ')}). El patrimonio y la liquidez solo incluyen lo confirmado. <a href="#/patrimonio">Configurar</a>` });
+  if (p.partial.length) out.push({ level: 'info', html: `Tarjetas sin consumos no facturados ni cuotas declarados: ${p.partial.map((a) => esc(a.name)).join(', ')}. La deuda mostrada puede ser mayor.` });
+  if (!s.settings.cycleStart) out.push({ level: 'info', html: `Régimen 45x9 sin fecha de inicio: el presupuesto asume que estás en ${esc(s.settings.workCity)} todos los días. <a href="#/mas">Configurar ciclo</a>` });
+  const undated = obligationsPending(s).filter((o) => !o.dueDate);
+  if (undated.length) out.push({ level: 'warn', html: `<b>${undated.length} obligación(es) sin fecha de vencimiento</b> (${undated.map((o) => esc(o.title.split(' · ')[0].replace('Pago exigible ', ''))).join(', ')}). Regístrala para recibir avisos. <a href="#/planificacion" data-sub="obligaciones">Completar</a>` });
+  for (const o of obligationsPending(s)) {
+    if (!o.dueDate) continue;
+    const days = diffDays(today, o.dueDate);
+    if (days < 0) out.push({ level: 'crit', html: `<b>Vencida:</b> ${esc(o.title)} (${fmtDate(o.dueDate)}). Evita intereses y mora.` });
+    else if (days <= 7) out.push({ level: 'crit', html: `<b>Vence en ${days} día(s):</b> ${esc(o.title)} · ${fmt(o.pending.PEN)}${o.pending.USD ? ' + ' + fmt(o.pending.USD, 'USD') : ''}` });
+    else if (days <= 15) out.push({ level: 'warn', html: `Vence el ${fmtDate(o.dueDate)}: ${esc(o.title)}` });
+  }
+  // Necesidad de dólares para obligaciones en USD
+  const usdNeed = obligationsPending(s).reduce((t, o) => t + o.pending.USD, 0);
+  if (usdNeed > 0 && p.byCurrency.USD < usdNeed) out.push({ level: 'warn', html: `Necesitas ${fmt(usdNeed, 'USD')} para obligaciones en dólares; tus cuentas USD confirmadas suman ${fmt(p.byCurrency.USD, 'USD')}. Programa la compra de dólares.` });
+  // Liquidez vs obligaciones
+  if (p.complete && p.freeAfterObligations < 0) out.push({ level: 'crit', html: `<b>Falta de liquidez:</b> tras reservas y obligaciones pendientes quedan ${fmt(p.freeAfterObligations)}.` });
+  // Presupuesto del mes
+  const br = budgetReport(s, monthStart(today), monthEnd(today), today);
+  for (const c of br.categories) {
+    const cat = s.categories.find((x) => x.id === c.category);
+    if (c.budget > 0 && c.spent > c.budget) out.push({ level: 'crit', html: `Presupuesto excedido en <b>${esc(cat?.name || c.category)}</b>: ${fmt(c.spent)} de ${fmt(c.budget)}.` });
+    else if (c.budget > 0 && c.spent > c.budget * 0.85) out.push({ level: 'warn', html: `Presupuesto de <b>${esc(cat?.name || c.category)}</b> casi agotado (${Math.round((c.spent / c.budget) * 100)}%).` });
+  }
+  for (const w of overlaps(s, today, addDays(today, 90))) out.push({ level: 'warn', html: esc(w) });
+  // Viajes a Lima: pasajes sin comprar dentro de 60 días
+  for (const e of eventsIn(s, today, addDays(today, 60))) {
+    if ((e.type === 'lima' || e.type === 'rest') && !e.flightsBought && !s.flights?.[e.date]) {
+      const days = diffDays(today, e.date);
+      const lvl = days <= 14 ? 'crit' : days <= 30 ? 'warn' : 'info';
+      out.push({ level: lvl, html: `Viaje a Lima en ${days} días (${fmtDate(e.date)}): pasajes no registrados como comprados.` });
+    }
+  }
+  const rank = { crit: 0, warn: 1, info: 2 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level]);
+}
+
+
+export function render(s, ctx) {
+  const t = ctx.today;
+  const per = ctx.period;
+  const p = position(s, t);
+  const r = results(s, per.from, per.to);
+  const br = budgetReport(s, per.from, per.to, t);
+  const obs = obligationsPending(s);
+  const al = alerts(s, t);
+  const flows = [30, 60, 90].map((h) => cashflow(s, t, h));
+  const city = cityOn(s, t);
+  const goal = s.settings.netWorthGoal;
+  const goalPct = goal?.amount ? Math.max(0, p.netWorth) / goal.amount : 0;
+  const funds = s.funds.filter((f) => !f.archived && f.target);
+  const est = '<span class="badge est">Estimación</span>';
+  const pendBadge = p.complete ? '<span class="badge ok">Confirmado</span>' : '<span class="badge pend">Parcial</span>';
+
+  return `
+  <div class="topbar"><div><div class="brandmark">CAPITAL</div><div class="sub">${fmtDate(t, 'day')} · ${esc(city.city)}${city.source === 'assumed' ? ' (supuesto)' : ''}</div></div>
+    <select class="input" style="width:auto;min-height:36px;padding:6px 30px 6px 10px;font-size:14px" data-period aria-label="Periodo de análisis">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}" ${k === per.key ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+  </div>
+
+  <div class="card hero">
+    <div class="label">Patrimonio neto ${pendBadge}</div>
+    <div class="big num">${fmt(p.netWorth)}</div>
+    <div class="small muted">Activos confirmados ${fmt(p.liquidity + p.investments)} − deuda conocida ${fmt(p.debt)} · USD a ${rateToString(p.rate)} (valoración editable, no es cotización vigente)</div>
+  </div>
+
+  ${al.slice(0, 4).map((a) => `<div class="notice ${a.level}"><span class="dot"></span><div>${a.html}</div></div>`).join('')}
+  ${al.length > 4 ? `<p class="small muted" style="margin:-4px 4px 12px">+${al.length - 4} aviso(s) más en <a href="#/planificacion" data-sub="obligaciones">Planificación › Obligaciones</a>.</p>` : ''}
+
+  <div class="grid2">
+    <div class="card metric"><div class="label">Liquidez total</div><div class="value num">${fmt(p.liquidity)}</div><div class="hint">${fmt(p.byCurrency.PEN)} + ${fmt(p.byCurrency.USD, 'USD')}</div></div>
+    <div class="card metric"><div class="label">Disponible para gastar</div><div class="value num ${p.available < 0 ? 'neg' : ''}">${fmt(p.available)}</div><div class="hint">Liquidez − reservado</div></div>
+    <div class="card metric"><div class="label">Dinero reservado</div><div class="value num">${fmt(p.reserved)}</div><div class="hint">En fondos (no suma activos)</div></div>
+    <div class="card metric"><div class="label">Deuda total conocida</div><div class="value num neg">${fmt(p.debt)}</div><div class="hint">${p.partial.length ? 'Faltan datos de tarjetas' : 'Tarjetas y préstamos'}</div></div>
+  </div>
+
+  <div class="section-title">${esc(per.label)} <span class="muted" style="text-transform:none">${fmtDate(per.from)} – ${fmtDate(per.to)}</span></div>
+  <div class="grid2">
+    <div class="card metric"><div class="label">Ingresos</div><div class="value num pos">${fmt(r.income)}</div></div>
+    <div class="card metric"><div class="label">Gastos</div><div class="value num neg">${fmt(r.expense)}</div></div>
+    <div class="card metric"><div class="label">Ahorro efectivo</div><div class="value num ${r.savings < 0 ? 'neg' : 'pos'}">${fmt(r.savings)}</div><div class="hint">Ingresos − gastos registrados</div></div>
+    <div class="card metric"><div class="label">Presupuesto disponible</div><div class="value num ${br.remaining < 0 ? 'neg' : ''}">${fmt(br.remaining)}</div><div class="hint">de ${fmt(br.total)} · excedente ≠ ahorro</div></div>
+  </div>
+
+  <div class="section-title">Obligaciones próximas <a class="link" href="#/planificacion" data-sub="obligaciones">Ver</a></div>
+  <div class="list">
+    ${obs.length ? obs.slice(0, 4).map((o) => `<button class="row" data-pay-ob="${o.id}"><div class="main"><div class="title">${esc(o.title)}</div><div class="meta">${o.dueDate ? 'Vence ' + fmtDate(o.dueDate) : 'Fecha de vencimiento pendiente'}</div></div><div class="end"><div class="amount neg">${fmt(o.pending.PEN)}</div>${o.pending.USD ? `<div class="amount neg small">${fmt(o.pending.USD, 'USD')}</div>` : ''}</div></button>`).join('') : '<div class="empty">Sin obligaciones pendientes registradas.</div>'}
+  </div>
+
+  <div class="section-title">Flujo de caja proyectado ${est}</div>
+  <div class="card">
+    ${flows.map((f) => `<div class="row" style="padding:8px 0;min-height:0"><div class="main"><div class="title">${f.horizon} días <span class="muted small">hasta ${fmtDate(f.end)}</span></div><div class="meta">+${fmt(f.income)} abonos · −${fmt(f.spend)} presupuesto · −${fmt(f.obligations)} obligaciones</div></div><div class="end"><div class="amount ${f.final < 0 ? 'neg' : 'pos'}">${fmt(f.final)}</div></div></div>`).join('')}
+    <p class="small muted" style="margin:8px 0 0">${p.complete ? 'Parte de tu liquidez confirmada.' : '<b class="warn">Parte solo de los saldos confirmados</b>; registra todos tus saldos para una proyección fiable.'}${flows[0].undatedObligations ? ' Las obligaciones sin fecha se asumen dentro de 30 días.' : ''} USD de obligaciones al tipo presupuestario.</p>
+  </div>
+
+  <div class="section-title">Objetivos</div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><b>Patrimonio ${fmt(goal.amount, 'PEN', { compact: true })}</b><span class="small muted">${fmtDate(goal.date, 'month')}</span></div>
+    ${bar(Math.max(0, p.netWorth), goal.amount)}
+    <div class="small muted" style="margin-top:6px">${Math.round(goalPct * 100)}% · objetivo provisional sujeto a tu capacidad real. ${esc(STAGES[s.settings.stage])}.</div>
+  </div>
+  ${funds.map((f) => { const b = fundBalance(s, f.id); return `<div class="card"><div style="display:flex;justify-content:space-between"><b>${esc(f.name)}</b><span class="num small">${fmt(b)} / ${fmt(f.target)}</span></div>${bar(b, f.target)}</div>`; }).join('')}
+  `;
+}
+
+export function bind(root, s, ctx) {
+  root.querySelector('[data-period]')?.addEventListener('change', (e) => ctx.setPeriod(e.target.value));
+  root.addEventListener('click', (e) => {
+    const sub = e.target.closest('[data-sub]');
+    if (sub) { e.preventDefault(); ctx.go('planificacion', sub.dataset.sub); return; }
+    const ob = e.target.closest('[data-pay-ob]');
+    if (ob) {
+      const o = s.obligations.find((x) => x.id === ob.dataset.payOb);
+      const pend = obligationsPending(s).find((x) => x.id === o.id);
+      ctx.quickAdd({ type: 'transfer', toAccountId: o.accountId, obligationId: o.id, amount: pend ? (pend.pending.PEN / 100).toFixed(2) : '', accountId: s.settings.incomeAccountId });
+    }
+  });
+}
