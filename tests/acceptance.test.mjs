@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { defaultState } from '../js/seed.js';
 import * as store from '../js/store.js';
 import { position, results, balances, obligationStatus, cardSummary } from '../js/ledger.js';
-import { budgetReport, itemBudget } from '../js/budget.js';
+import { budgetReport, itemBudget, dailyAllowance, paydayPending, cashflow } from '../js/budget.js';
 import { toCents, usdToPen, toRate, effectiveRate } from '../js/money.js';
 import { cityOn } from '../js/calendar.js';
 
@@ -191,4 +191,36 @@ test('La exportación y restauración recuperan la información', async () => {
   assert.equal(after.netWorth, before.netWorth);
   assert.equal(after.reserved, 10000);
   assert.throws(() => store.parseBackup('{"foo":1}'));
+});
+
+test('Margen diario: compensa excesos con excedentes del mes', () => {
+  const s = fresh({ 'ibk-pen': 100000 });
+  // 1–3 dic 2026 (mar–jue) en Juliaca: 3 x 74.00 = 222.00 devengado en comidas + transporte
+  let d = dailyAllowance(s, '2026-12-03');
+  assert.equal(d.accrued, 3 * 7400);
+  assert.equal(d.todayBudget, 7400);
+  ok(store.saveTx({ type: 'expense', date: '2026-12-01', amount: 9000, currency: 'PEN', accountId: 'ibk-pen', category: 'comidas' }));
+  ok(store.saveTx({ type: 'expense', date: '2026-12-02', amount: 3000, currency: 'PEN', accountId: 'ibk-pen', category: 'comidas' }));
+  ok(store.saveTx({ type: 'expense', date: '2026-12-02', amount: 2000, currency: 'PEN', accountId: 'ibk-pen', category: 'suscripciones' })); // no cuenta
+  d = dailyAllowance(s, '2026-12-03');
+  assert.equal(d.available, 22200 - 12000);
+  assert.equal(d.carry, 14800 - 12000); // margen de días anteriores
+});
+
+test('Abono pendiente de registrar a partir del día 10', () => {
+  const s = fresh({ 'ibk-pen': 0 });
+  assert.equal(paydayPending(s, '2026-12-09'), null);
+  assert.equal(paydayPending(s, '2026-12-10').amount, 719963);
+  ok(store.saveTx({ type: 'income', date: '2026-12-10', amount: 719963, currency: 'PEN', accountId: 'ibk-pen', category: 'remuneracion' }));
+  assert.equal(paydayPending(s, '2026-12-11'), null);
+});
+
+test('Proyección de caja: cuadra liquidez + abonos − presupuesto − obligaciones', () => {
+  const s = fresh({ 'ibk-pen': 500000, 'ibk-usd': 0, 'bbva-pen': 0, 'bbva-usd': 0, 'bcp-pen': 0, 'cash-pen': 0 });
+  const f = cashflow(s, '2026-12-01', 30);
+  assert.equal(f.start, 500000);
+  assert.equal(f.income, 719963); // solo el abono del 10 dic
+  assert.equal(f.obligations, 448176 + 365796); // 4,481.76 + 1,016.10 x 3.60
+  assert.equal(f.final, f.start + f.income - f.spend - f.obligations);
+  assert.equal(f.spend, budgetReport(s, '2026-12-02', '2026-12-31').total);
 });

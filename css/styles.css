@@ -210,3 +210,9 @@ select.input { background-image: linear-gradient(45deg, transparent 50%, var(--t
 @media (min-width: 760px) { .topbar h1 { font-size: 34px; } }
 a { color: var(--brand); font-weight: 600; text-decoration: none; }
 .topbar .sub { line-height: 1.3; }
+[data-anim] { transition: color .3s ease; }
+[data-anim].up { color: var(--pos) !important; }
+[data-anim].down { color: var(--neg) !important; }
+.today-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.today-card .big2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.today-card .btn { white-space: nowrap; flex: none; }

@@ -1,6 +1,6 @@
 // Inicio: patrimonio, liquidez, disponible, reservado, deuda, obligaciones, periodo, flujo de caja y objetivos.
 import { position, results, obligationsPending, fundBalance } from '../ledger.js';
-import { budgetReport, cashflow } from '../budget.js';
+import { budgetReport, cashflow, dailyAllowance, paydayPending } from '../budget.js';
 import { overlaps, eventsIn, cityOn } from '../calendar.js';
 import { fmt, rateToString } from '../money.js';
 import { fmtDate, addDays, diffDays, monthStart, monthEnd } from '../dates.js';
@@ -39,7 +39,7 @@ export function alerts(s, today) {
   for (const w of overlaps(s, today, addDays(today, 90))) out.push({ level: 'warn', html: esc(w) });
   // Viajes a Lima: pasajes sin comprar dentro de 60 días
   for (const e of eventsIn(s, today, addDays(today, 60))) {
-    if ((e.type === 'lima' || e.type === 'rest') && !e.flightsBought && !s.flights?.[e.date]) {
+    if ((e.type === 'lima' || e.type === 'rest') && e.date >= today && !e.flightsBought && !s.flights?.[e.date]) {
       const days = diffDays(today, e.date);
       const lvl = days <= 14 ? 'crit' : days <= 30 ? 'warn' : 'info';
       out.push({ level: lvl, html: `Viaje a Lima en ${days} días (${fmtDate(e.date)}): pasajes no registrados como comprados.` });
@@ -58,6 +58,8 @@ export function render(s, ctx) {
   const br = budgetReport(s, per.from, per.to, t);
   const obs = obligationsPending(s);
   const al = alerts(s, t);
+  const da = dailyAllowance(s, t);
+  const pay = paydayPending(s, t);
   const flows = [30, 60, 90].map((h) => cashflow(s, t, h));
   const city = cityOn(s, t);
   const goal = s.settings.netWorthGoal;
@@ -73,26 +75,34 @@ export function render(s, ctx) {
 
   <div class="card hero">
     <div class="label">Patrimonio neto ${pendBadge}</div>
-    <div class="big num">${fmt(p.netWorth)}</div>
+    <div class="big num" data-anim="nw" data-v="${p.netWorth}">${fmt(p.netWorth)}</div>
     <div class="small muted">Activos confirmados ${fmt(p.liquidity + p.investments)} − deuda conocida ${fmt(p.debt)} · USD a ${rateToString(p.rate)} (valoración editable, no es cotización vigente)</div>
+  </div>
+
+  ${pay ? `<div class="card today-card"><div><div class="small muted">Abono del ${fmtDate(pay.date)}</div><div style="font-weight:650">¿Ya recibiste tu remuneración?</div></div><button class="btn primary sm" data-payday>Registrar ${fmt(pay.amount, 'PEN', { compact: true })}</button></div>` : ''}
+  <div class="card today-card">
+    <div><div class="small muted">Hoy puedes gastar en comidas y transporte</div>
+      <div class="big2 num ${da.available < 0 ? 'neg' : 'pos'}" data-anim="da" data-v="${da.available}">${fmt(da.available)}</div>
+      <div class="small muted">Presupuesto de hoy ${fmt(da.todayBudget)} ${da.carry >= 0 ? '+ margen' : '− exceso'} acumulado del mes ${fmt(Math.abs(da.carry))}${da.todaySpent ? ` · hoy llevas ${fmt(da.todaySpent)}` : ''}</div></div>
+    <button class="btn sm" data-quick>+ Gasto</button>
   </div>
 
   ${al.slice(0, 4).map((a) => `<div class="notice ${a.level}"><span class="dot"></span><div>${a.html}</div></div>`).join('')}
   ${al.length > 4 ? `<p class="small muted" style="margin:-4px 4px 12px">+${al.length - 4} aviso(s) más en <a href="#/planificacion" data-sub="obligaciones">Planificación › Obligaciones</a>.</p>` : ''}
 
   <div class="grid2">
-    <div class="card metric"><div class="label">Liquidez total</div><div class="value num">${fmt(p.liquidity)}</div><div class="hint">${fmt(p.byCurrency.PEN)} + ${fmt(p.byCurrency.USD, 'USD')}</div></div>
-    <div class="card metric"><div class="label">Disponible para gastar</div><div class="value num ${p.available < 0 ? 'neg' : ''}">${fmt(p.available)}</div><div class="hint">Liquidez − reservado</div></div>
-    <div class="card metric"><div class="label">Dinero reservado</div><div class="value num">${fmt(p.reserved)}</div><div class="hint">En fondos (no suma activos)</div></div>
-    <div class="card metric"><div class="label">Deuda total conocida</div><div class="value num neg">${fmt(p.debt)}</div><div class="hint">${p.partial.length ? 'Faltan datos de tarjetas' : 'Tarjetas y préstamos'}</div></div>
+    <div class="card metric"><div class="label">Liquidez total</div><div class="value num" data-anim="p.liquidity" data-v="${p.liquidity}">${fmt(p.liquidity)}</div><div class="hint">${fmt(p.byCurrency.PEN)} + ${fmt(p.byCurrency.USD, 'USD')}</div></div>
+    <div class="card metric"><div class="label">Disponible para gastar</div><div class="value num ${p.available < 0 ? 'neg' : ''}" data-anim="p.available" data-v="${p.available}">${fmt(p.available)}</div><div class="hint">Liquidez − reservado</div></div>
+    <div class="card metric"><div class="label">Dinero reservado</div><div class="value num" data-anim="p.reserved" data-v="${p.reserved}">${fmt(p.reserved)}</div><div class="hint">En fondos (no suma activos)</div></div>
+    <div class="card metric"><div class="label">Deuda total conocida</div><div class="value num neg" data-anim="p.debt" data-v="${p.debt}">${fmt(p.debt)}</div><div class="hint">${p.partial.length ? 'Faltan datos de tarjetas' : 'Tarjetas y préstamos'}</div></div>
   </div>
 
   <div class="section-title">${esc(per.label)} <span class="muted" style="text-transform:none">${fmtDate(per.from)} – ${fmtDate(per.to)}</span></div>
   <div class="grid2">
-    <div class="card metric"><div class="label">Ingresos</div><div class="value num pos">${fmt(r.income)}</div></div>
-    <div class="card metric"><div class="label">Gastos</div><div class="value num neg">${fmt(r.expense)}</div></div>
-    <div class="card metric"><div class="label">Ahorro efectivo</div><div class="value num ${r.savings < 0 ? 'neg' : 'pos'}">${fmt(r.savings)}</div><div class="hint">Ingresos − gastos registrados</div></div>
-    <div class="card metric"><div class="label">Presupuesto disponible</div><div class="value num ${br.remaining < 0 ? 'neg' : ''}">${fmt(br.remaining)}</div><div class="hint">de ${fmt(br.total)} · excedente ≠ ahorro</div></div>
+    <div class="card metric"><div class="label">Ingresos</div><div class="value num pos" data-anim="r.income" data-v="${r.income}">${fmt(r.income)}</div></div>
+    <div class="card metric"><div class="label">Gastos</div><div class="value num neg" data-anim="r.expense" data-v="${r.expense}">${fmt(r.expense)}</div></div>
+    <div class="card metric"><div class="label">Ahorro efectivo</div><div class="value num ${r.savings < 0 ? 'neg' : 'pos'}" data-anim="r.savings" data-v="${r.savings}">${fmt(r.savings)}</div><div class="hint">Ingresos − gastos registrados</div></div>
+    <div class="card metric"><div class="label">Presupuesto disponible</div><div class="value num ${br.remaining < 0 ? 'neg' : ''}" data-anim="br.remaining" data-v="${br.remaining}">${fmt(br.remaining)}</div><div class="hint">de ${fmt(br.total)} · excedente ≠ ahorro</div></div>
   </div>
 
   <div class="section-title">Obligaciones próximas <a class="link" href="#/planificacion" data-sub="obligaciones">Ver</a></div>
@@ -121,6 +131,12 @@ export function bind(root, s, ctx) {
   root.addEventListener('click', (e) => {
     const sub = e.target.closest('[data-sub]');
     if (sub) { e.preventDefault(); ctx.go('planificacion', sub.dataset.sub); return; }
+    if (e.target.closest('[data-quick]')) { ctx.quickAdd({ type: 'expense' }); return; }
+    if (e.target.closest('[data-payday]')) {
+      const pay = paydayPending(s, ctx.today);
+      ctx.quickAdd({ type: 'income', category: 'remuneracion', amount: (pay.amount / 100).toFixed(2), accountId: pay.accountId, date: pay.date, description: 'Remuneración' });
+      return;
+    }
     const ob = e.target.closest('[data-pay-ob]');
     if (ob) {
       const o = s.obligations.find((x) => x.id === ob.dataset.payOb);

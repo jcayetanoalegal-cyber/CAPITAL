@@ -129,3 +129,31 @@ export const RULE_LABELS = {
   everyN: 'Cada N días',
   perEvent: 'Por viaje / descanso',
 };
+
+/**
+ * Margen diario: presupuesto devengado desde el 1 del mes hasta hoy (incluido) en las categorías con
+ * partidas diarias, menos lo gastado en ellas en ese mismo tramo. Los excesos de un día se compensan
+ * con los excedentes de otros días de la misma categoría.
+ */
+export function dailyAllowance(state, today) {
+  const from = monthStart(today);
+  const cats = [...new Set(state.budgetItems.filter((i) => i.rule === 'daily' && !i.archived).map((i) => i.category))];
+  const r = budgetReport(state, from, today, today);
+  const todayR = budgetReport(state, today, today, today);
+  let accrued = 0, spent = 0, todayBudget = 0, todaySpent = 0;
+  for (const c of cats) {
+    const x = r.categories.find((y) => y.category === c);
+    const t = todayR.categories.find((y) => y.category === c);
+    accrued += x?.budget || 0; spent += x?.spent || 0;
+    todayBudget += t?.budget || 0; todaySpent += t?.spent || 0;
+  }
+  return { categories: cats, accrued, spent, available: accrued - spent, todayBudget, todaySpent, carry: accrued - spent - (todayBudget - todaySpent) };
+}
+
+/** ¿Falta registrar el abono de remuneración de este mes? */
+export function paydayPending(state, today) {
+  const d = dayOfMonth(today, state.settings.payDay);
+  if (today < d) return null;
+  const got = state.transactions.some((t) => t.type === 'income' && t.category === 'remuneracion' && t.date >= monthStart(today) && t.date <= monthEnd(today));
+  return got ? null : { date: d, amount: state.settings.monthlyIncome, accountId: state.settings.incomeAccountId };
+}

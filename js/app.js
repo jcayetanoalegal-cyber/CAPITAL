@@ -1,7 +1,7 @@
 // Punto de entrada: carga datos, enruta las 5 secciones y gestiona tema, bloqueo y PWA.
 import * as store from './store.js';
 import { today, monthStart, monthEnd, addMonths, addDays, fmtDate } from './dates.js';
-import { ICONS, $, esc, toast } from './ui.js';
+import { ICONS, $, esc, toast, animateNumbers } from './ui.js';
 import { openQuickAdd } from './views/quickadd.js';
 import * as home from './views/home.js';
 import * as movements from './views/movements.js';
@@ -61,10 +61,14 @@ function shell() {
 let lastView = null;
 function render() {
   const v = currentView();
-  const root = $('#view');
+  // Nodo nuevo en cada render: así los eventos de la vista anterior no se acumulan.
+  const old = $('#view');
+  const root = old.cloneNode(false);
+  old.replaceWith(root);
   const st = store.get();
   const mod = VIEWS[v].mod;
   root.innerHTML = mod.render(st, ctx);
+  animateNumbers(root);
   if (lastView !== v) { root.classList.remove('fade-in'); void root.offsetWidth; root.classList.add('fade-in'); lastView = v; }
   mod.bind?.(root, st, ctx);
   for (const b of document.querySelectorAll('.tab')) {

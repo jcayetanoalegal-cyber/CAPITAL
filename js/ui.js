@@ -128,3 +128,23 @@ export function columns(series, { height = 150 } = {}) {
   });
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ingresos y gastos por mes"><line class="axis" x1="${pad}" x2="${W}" y1="${H - 16}" y2="${H - 16}"/>${g}</svg></div>`;
 }
+
+// Cifras que se actualizan con una transición breve al cambiar (registro, edición, restauración).
+const lastValues = new Map();
+export function animateNumbers(root) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const el of root.querySelectorAll('[data-anim]')) {
+    const key = el.dataset.anim, to = Number(el.dataset.v), cur = el.dataset.cur || 'PEN';
+    const from = lastValues.get(key);
+    lastValues.set(key, to);
+    if (from == null || from === to || reduce) continue;
+    el.classList.add(to > from ? 'up' : 'down');
+    const t0 = performance.now(), dur = 600;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3;
+      el.textContent = fmt(Math.round(from + (to - from) * e), cur);
+      if (k < 1) requestAnimationFrame(step); else setTimeout(() => el.classList.remove('up', 'down'), 600);
+    };
+    requestAnimationFrame(step);
+  }
+}
