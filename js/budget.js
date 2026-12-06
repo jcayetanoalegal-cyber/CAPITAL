@@ -169,6 +169,8 @@ export function dailyAllowance(state, today) {
 export function paydayPending(state, today) {
   const d = dayOfMonth(today, state.settings.payDay);
   if (today < d) return null;
+  // Abono ya recibido este mes (aunque esté incluido en el saldo de apertura y no como movimiento)
+  if (state.settings.lastPayDate && state.settings.lastPayDate >= monthStart(today)) return null;
   const got = state.transactions.some((t) => t.type === 'income' && t.category === 'remuneracion' && t.date >= monthStart(today) && t.date <= monthEnd(today));
   return got ? null : { date: d, amount: state.settings.monthlyIncome, accountId: state.settings.incomeAccountId };
 }

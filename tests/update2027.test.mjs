@@ -148,3 +148,10 @@ test('Proyección de caja incluye cuotas y viajes sin duplicar', () => {
   assert.equal(f.projects, 500000 + 200000);
   assert.equal(f.final, f.start + f.income - f.spend - f.obligations - f.installments - f.projects);
 });
+
+test('Sueldo de noviembre recibido el 04/12: no se pide otra vez en diciembre', async () => {
+  const { paydayPending } = await import('../js/budget.js');
+  const s = fresh();
+  assert.equal(paydayPending(s, '2026-12-12'), null);
+  assert.equal(paydayPending(s, '2027-01-10').amount, 719963);
+});

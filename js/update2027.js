@@ -46,6 +46,7 @@ export function apply(state, opts = {}) {
     s.employment = { start: '2026-10-01', end: '2026-12-31', gross: 600000, nonRemunerative: 200000, net: 719963, lag: 'La remuneración de cada mes se paga el día 10 del mes siguiente', renewal: 'no confirmada', renewalEnd: '2027-03-31' };
     done('Situación laboral: contrato hasta 31/12/2026, renovación no confirmada (posible hasta 31/03/2027).');
   }
+  if (!s.lastPayDate || s.lastPayDate < '2026-12-04') { s.lastPayDate = '2026-12-04'; done('Último abono recibido: 04/12/2026 (remuneración de noviembre, adelantada). El próximo se espera el 10/01/2027.'); }
   s.travelPolicy ||= { ...DEFAULT_POLICY };
   if (s.cushion == null) { s.cushion = 500000; done('Colchón mínimo de liquidez: S/5,000 (genera alertas, no bloquea).'); }
   if (!s.milestones) {
