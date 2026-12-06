@@ -8,6 +8,7 @@ import * as movements from './views/movements.js';
 import * as planning from './views/planning.js';
 import * as wealth from './views/wealth.js';
 import * as more from './views/more.js';
+import * as setup from './views/setup.js';
 
 const VIEWS = {
   inicio: { label: 'Inicio', icon: 'home', mod: home },
@@ -16,6 +17,9 @@ const VIEWS = {
   patrimonio: { label: 'Patrimonio', icon: 'wealth', mod: wealth },
   mas: { label: 'Más', icon: 'more', mod: more },
 };
+
+// Pantallas sin pestaña propia (se resaltan con la pestaña "padre").
+const HIDDEN = { setup: { mod: setup, parent: 'inicio' } };
 
 export const PERIODS = {
   month: { label: 'Este mes', range: (t) => [monthStart(t), monthEnd(t)] },
@@ -41,7 +45,7 @@ const ctx = {
 
 function currentView() {
   const h = location.hash.replace(/^#\/?/, '').split('?')[0];
-  return VIEWS[h] ? h : 'inicio';
+  return VIEWS[h] || HIDDEN[h] ? h : 'inicio';
 }
 
 function shell() {
@@ -66,14 +70,15 @@ function render() {
   const root = old.cloneNode(false);
   old.replaceWith(root);
   const st = store.get();
-  const mod = VIEWS[v].mod;
+  const mod = (VIEWS[v] || HIDDEN[v]).mod;
+  const tab = HIDDEN[v]?.parent || v;
   root.innerHTML = mod.render(st, ctx);
   animateNumbers(root);
   if (lastView !== v) { root.classList.remove('fade-in'); void root.offsetWidth; root.classList.add('fade-in'); lastView = v; }
   mod.bind?.(root, st, ctx);
   for (const b of document.querySelectorAll('.tab')) {
-    b.classList.toggle('on', b.dataset.tab === v);
-    b.setAttribute('aria-current', b.dataset.tab === v ? 'page' : 'false');
+    b.classList.toggle('on', b.dataset.tab === tab);
+    b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
   }
 }
 

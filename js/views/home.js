@@ -12,13 +12,15 @@ import { activeProjects, projectSummary } from '../projects.js';
 import { financings, installmentsInMonth, financingSummary } from '../financing.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
 import { addMonths } from '../dates.js';
+import { txRows, byRecent } from './txlist.js';
+import { setupNeeds } from './setup.js';
 
 const STAGES = { 1: 'Etapa I · Saneamiento financiero', 2: 'Etapa II · Estabilización', 3: 'Etapa III · Capitalización' };
 
 export function alerts(s, today) {
   const out = [];
   const p = position(s, today);
-  if (p.pending.length) out.push({ level: 'warn', html: `<b>Faltan saldos de ${p.pending.length} cuenta(s)</b> (${p.pending.map((a) => esc(a.name)).join(', ')}). El patrimonio y la liquidez solo incluyen lo confirmado. <a href="#/patrimonio">Configurar</a>` });
+  if (p.pending.length) out.push({ level: 'warn', html: `<b>Faltan saldos de ${p.pending.length} cuenta(s)</b> (${p.pending.map((a) => esc(a.name)).join(', ')}). El patrimonio y la liquidez solo incluyen lo confirmado. <a href="#/setup" data-setup>Completar ahora</a>` });
   if (p.partial.length) out.push({ level: 'info', html: `Tarjetas sin consumos no facturados ni cuotas declarados: ${p.partial.map((a) => esc(a.name)).join(', ')}. La deuda mostrada puede ser mayor.` });
   if (!s.settings.cycleStart) out.push({ level: 'info', html: `Régimen 45x9 sin fecha de inicio: el presupuesto asume que estás en ${esc(s.settings.workCity)} todos los días. <a href="#/mas">Configurar ciclo</a>` });
   const undated = obligationsPending(s).filter((o) => !o.dueDate);
@@ -102,6 +104,10 @@ export function render(s, ctx) {
     <div style="display:grid;gap:6px;flex:none"><button class="btn sm" data-quick>+ Gasto</button><button class="btn sm" data-quick-paste>Pegar correo</button></div>
   </div>
 
+  ${(() => { const n = setupNeeds(s, t); return n.total ? `<div class="card today-card" style="border:1.5px solid var(--brand)"><div><div style="font-weight:650">Completa tus datos (${n.total})</div><div class="small muted">${n.labels.join(' · ')}. Todo en una sola pantalla.</div></div><button class="btn primary sm" data-setup>Completar</button></div>` : ''; })()}
+  <div class="section-title">Últimos movimientos <a class="link" href="#/movimientos" data-go="movimientos">Ver todos</a></div>
+  <div class="list">${s.transactions.length ? txRows(s, [...s.transactions].sort(byRecent).slice(0, 5)) : '<div class="empty">Aún no registras movimientos. Usa + Gasto o Pegar correo.</div>'}</div>
+
   ${al.slice(0, 4).map((a) => `<div class="notice ${a.level}"><span class="dot"></span><div>${a.html}</div></div>`).join('')}
   ${al.length > 4 ? `<p class="small muted" style="margin:-4px 4px 12px">+${al.length - 4} aviso(s) más en <a href="#/planificacion" data-sub="obligaciones">Planificación › Obligaciones</a>.</p>` : ''}
 
@@ -155,6 +161,11 @@ export function bind(root, s, ctx) {
     const sub = e.target.closest('[data-sub]');
     if (sub) { e.preventDefault(); ctx.go('planificacion', sub.dataset.sub); return; }
     if (e.target.closest('[data-update]')) { updateSheet(s, ctx); return; }
+    if (e.target.closest('[data-setup]')) { e.preventDefault(); ctx.go('setup'); return; }
+    const go = e.target.closest('[data-go]');
+    if (go) { e.preventDefault(); ctx.go(go.dataset.go); return; }
+    const tx = e.target.closest('[data-tx]');
+    if (tx) { ctx.quickAdd({ id: tx.dataset.tx }); return; }
     if (e.target.closest('[data-quick]')) { ctx.quickAdd({ type: 'expense' }); return; }
     if (e.target.closest('[data-quick-paste]')) {
       (async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch {} ctx.quickAdd(text ? { text } : {}); if (!text) setTimeout(() => document.querySelector('[data-paste]')?.click(), 350); })();

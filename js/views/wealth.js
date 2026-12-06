@@ -4,6 +4,7 @@ import { position, balances, cardSummary, currenciesOf, ACCOUNT_TYPES, results, 
 import { fmt, toCents, centsToInput, rateToString } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addMonths, MONTH_NAMES } from '../dates.js';
 import { esc, bar, openSheet, closeSheet, toast, formData, confirmSheet, columns, $ } from '../ui.js';
+import { txRows, byRecent } from './txlist.js';
 
 const GROUPS = [['bank', 'Cuentas bancarias'], ['cash', 'Efectivo'], ['credit', 'Tarjetas de crédito'], ['investment', 'Inversiones'], ['protected', 'Activos protegidos'], ['loan', 'Préstamos']];
 
@@ -96,6 +97,9 @@ function accountSheet(s, ctx, acc) {
     ${b ? `<div class="card"><div class="small muted">Saldo actual</div><div class="num" style="font-size:26px;font-weight:700">${b.value == null ? '<span class="badge pend">Pendiente</span>' : fmt(a.type === 'loan' ? -b.value : b.value, a.currency)}</div>
       <div class="small muted">Apertura ${b.opening == null ? 'pendiente' : fmt(Math.abs(b.opening), a.currency)} · movimientos ${fmt(b.movements, a.currency)}</div>
       ${b.value != null && a.type !== 'loan' ? `<div class="fields2" style="margin-top:10px"><input class="input" data-real inputmode="decimal" placeholder="Saldo real según banco"><button class="btn" data-reconcile>Conciliar</button></div><p class="small muted">Si el saldo real difiere, se registra un ajuste de conciliación (no es gasto ni ingreso).</p>` : ''}</div>` : ''}
+    ${a.type === 'protected' && !isNew ? `<button class="btn primary block" data-withdraw style="margin-bottom:12px">Registrar retiro al banco</button><p class="small muted" style="margin:-6px 4px 12px">Si sacaste CTS a tu cuenta (por ejemplo a BBVA), regístralo como transferencia desde aquí: sube tu liquidez y baja la CTS, sin contar como ingreso ni cambiar tu patrimonio.</p>` : ''}
+    ${!isNew ? (() => { const txs = s.transactions.filter((t) => t.accountId === a.id || t.toAccountId === a.id || t.fee?.accountId === a.id).sort(byRecent); return `<div class="section-title" style="margin-top:4px">Movimientos de esta cuenta <span class="muted" style="text-transform:none">${txs.length}</span></div><div class="list">${txs.length ? txRows(s, txs.slice(0, 30), { accountId: a.id }) : '<div class="empty">Sin movimientos registrados.</div>'}</div>${txs.length > 30 ? '<button type="button" class="btn block" data-all-tx style="margin-bottom:12px">Ver todos en Movimientos</button>' : ''}`; })() : ''}
+    <div class="section-title">Datos de la cuenta</div>
     <form id="acf">
       <div class="fields2">
         <label class="field"><span>Entidad</span><input class="input" name="institution" value="${esc(a.institution)}" required></label>
@@ -137,6 +141,9 @@ function accountSheet(s, ctx, acc) {
         store.commit((st) => { const i = st.accounts.findIndex((x) => x.id === next.id); if (i >= 0) st.accounts[i] = next; else st.accounts.push(next); });
         closeSheet(); toast('Cuenta guardada');
       });
+      el.querySelector('[data-withdraw]')?.addEventListener('click', () => { closeSheet(true); ctx.quickAdd({ type: 'transfer', accountId: a.id, toAccountId: 'bbva-pen', description: 'Retiro de CTS' }); });
+      el.querySelector('[data-all-tx]')?.addEventListener('click', () => { closeSheet(true); ctx.go('movimientos'); });
+      el.querySelectorAll('[data-tx]').forEach((r) => r.addEventListener('click', () => { closeSheet(true); ctx.quickAdd({ id: r.dataset.tx }); }));
       el.querySelector('[data-reconcile]')?.addEventListener('click', () => {
         const real = toCents($('[data-real]', el).value);
         if (real == null) return toast('Indica el saldo real');

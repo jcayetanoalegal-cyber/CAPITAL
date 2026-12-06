@@ -97,6 +97,7 @@ export function openQuickAdd(ctx, preset = {}) {
       <div data-paste-box hidden><textarea class="input" rows="4" data-paste-text placeholder="Pega aquí el texto del correo o la notificación"></textarea><button type="button" class="btn primary block" data-paste-go style="margin:8px 0 10px">Leer</button></div>`}
       ${parsedNote ? `<div class="notice ${parsedNote.startsWith('No ') ? 'warn' : 'info'}"><span class="dot"></span><div>${parsedNote}</div></div>` : ''}
       <div class="seg" role="tablist" style="margin-bottom:12px">${TYPES.map(([k, l]) => `<button type="button" data-type="${k}" class="${st.type === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${st.type === 'income' && !editing && s.accounts.some((a) => a.type === 'protected' && !a.archived) ? `<div class="notice info"><span class="dot"></span><div>¿Es dinero que sacaste de tu <b>CTS</b>? Eso no es ingreso: es mover tu propio dinero. <button type="button" class="link" data-cts style="padding:0;min-height:0">Registrarlo como retiro de CTS</button></div></div>` : ''}
       <div class="amount-wrap">
         <input class="amount-input" name="amount" inputmode="decimal" placeholder="0.00" value="${esc(st.amount)}" aria-label="Importe" autocomplete="off">
         <div class="seg" style="max-width:180px;margin:0 auto">${['PEN', 'USD'].map((c) => `<button type="button" data-cur="${c}" class="${st.currency === c ? 'on' : ''}" ${!multiCur && pay && pay.a.currency !== c ? 'disabled style="opacity:.35"' : ''}>${c === 'PEN' ? 'S/ PEN' : 'US$ USD'}</button>`).join('')}</div>
@@ -150,6 +151,14 @@ export function openQuickAdd(ctx, preset = {}) {
       return;
     }
     if (t.hasAttribute('data-paste-go')) { sync(); applyParsed(form.querySelector('[data-paste-text]').value); draw(); return; }
+    if (t.hasAttribute('data-cts')) {
+      sync();
+      const cts = s.accounts.find((a) => a.type === 'protected' && !a.archived);
+      const dest = st.payKey && !st.payKey.startsWith('m:') ? st.payKey : 'bbva-pen';
+      st.type = 'transfer'; st.payKey = cts.id; st.currency = cts.currency; st.toAccountId = dest; st.category = null;
+      st.description ||= 'Retiro de CTS';
+      draw(); return;
+    }
     if (t.dataset.type) { sync(); st.type = t.dataset.type; st.toAccountId = ''; draw(); }
     else if (t.dataset.cur) { sync(); st.currency = t.dataset.cur; draw(); }
     else if (t.dataset.cat) { sync(); st.category = t.dataset.cat; draw(); }

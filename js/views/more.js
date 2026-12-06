@@ -31,6 +31,7 @@ export function render(s, ctx) {
   </div>
   <div class="section-title">Datos</div>
   <div class="list">
+    ${row('setup', 'Completar mis datos', 'Saldos de hoy, tarjetas, fechas de pago, CTS y simulador en una pantalla')}
     ${row('backup', 'Copia de seguridad completa (JSON)', s.lastBackupAt ? 'Última: ' + fmtDate(s.lastBackupAt.slice(0, 10)) : 'Aún no has exportado ninguna')}
     ${row('restore', 'Restaurar copia de seguridad')}
     ${row('csv', 'Exportar todos los movimientos (CSV)')}
@@ -280,6 +281,7 @@ export function bind(root, s, ctx) {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
+    if (act === 'setup') ctx.go('setup');
     if (act === 'reports') reportsSheet(s, ctx);
     else if (act === 'settings') settingsSheet(s);
     else if (act === 'cycle') cycleSheet(s);

@@ -1,25 +1,12 @@
 // Movimientos: lista agrupada por día con filtros, edición y exportación CSV.
-import { TX_TYPES } from '../ledger.js';
-import { fmt, rateToString } from '../money.js';
+import { TX_TYPES, balances } from '../ledger.js';
+import { fmt } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addMonths } from '../dates.js';
 import { esc, download, $ } from '../ui.js';
 import { movementsCSV } from '../export.js';
+import { txRows } from './txlist.js';
 
 const f = { month: null, type: '', account: '', category: '', q: '' };
-
-function describe(s, tx) {
-  const acc = (id) => s.accounts.find((a) => a.id === id)?.name || '—';
-  const cat = s.categories.find((c) => c.id === tx.category);
-  const method = (s.settings.paymentMethods || []).find((m) => m.id === tx.methodId);
-  switch (tx.type) {
-    case 'expense': return { title: tx.description || cat?.name || 'Gasto', meta: `${cat?.name || ''} · ${method ? method.name + ' · ' : ''}${acc(tx.accountId)}${tx.fundId ? ' · con fondo' : ''}`, color: cat?.color, sign: -1 };
-    case 'income': return { title: tx.description || cat?.name || 'Ingreso', meta: `${cat?.name || ''} · ${acc(tx.accountId)}`, color: cat?.color, sign: 1 };
-    case 'transfer': return { title: tx.description || `${acc(tx.accountId)} → ${acc(tx.toAccountId)}`, meta: `${tx.obligationId ? 'Pago de obligación' : 'Transferencia'} · ${acc(tx.accountId)} → ${acc(tx.toAccountId)}`, color: '#64748B', sign: 0 };
-    case 'exchange': return { title: tx.description || `Cambio ${tx.currency} → ${tx.toCurrency}`, meta: `${tx.provider || 'Banco'} · T.C. ${rateToString(tx.fxRate)} · recibe ${fmt(tx.toAmount, tx.toCurrency)}${tx.fee?.amount ? ' · comisión ' + fmt(tx.fee.amount, tx.fee.currency) : ''}`, color: '#0EA5E9', sign: 0 };
-    case 'adjust': return { title: tx.description || 'Ajuste de conciliación', meta: acc(tx.accountId), color: '#94A3B8', sign: Math.sign(tx.amount) };
-  }
-  return { title: TX_TYPES[tx.type], meta: '', sign: 0 };
-}
 
 export function filtered(s, month) {
   const from = monthStart(month), to = monthEnd(month);
@@ -50,14 +37,10 @@ export function render(s, ctx) {
     <select class="input" data-f="account"><option value="">Todas las cuentas</option>${s.accounts.map((a) => `<option value="${a.id}" ${f.account === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
   </div>
   <select class="input" data-f="category" style="margin:6px 0 4px"><option value="">Todas las categorías</option>${s.categories.map((c) => `<option value="${c.id}" ${f.category === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+  ${f.account ? (() => { const a = s.accounts.find((x) => x.id === f.account); const b = balances(s); const vals = (a.type === 'credit' ? ['PEN', 'USD'] : [a.currency]).map((c) => { const v = b[a.id + ':' + c]?.value; return v == null ? 'Saldo pendiente' : fmt(a.type === 'credit' || a.type === 'loan' ? -v : v, c); }); return `<div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><div class="small muted">${a.type === 'credit' ? 'Deuda actual' : 'Saldo actual'}</div><div style="font-weight:700;font-size:20px" class="num">${vals.join(' · ')}</div></div><span class="small muted">${esc(a.name)}</span></div>`; })() : ''}
   ${list.length ? Object.entries(groups).map(([d, txs]) => `
     <div class="daygroup">${fmtDate(d, 'day')}</div>
-    <div class="list">${txs.map((t) => { const x = describe(s, t); const cls = x.sign < 0 ? 'neg' : x.sign > 0 ? 'pos' : ''; return `
-      <button class="row" data-tx="${t.id}">
-        <span class="avatar" style="background:${x.color || '#94A3B8'}">${esc((x.title || '?').slice(0, 1).toUpperCase())}</span>
-        <div class="main"><div class="title">${esc(x.title)}</div><div class="meta">${esc(x.meta)}${t.location ? ' · ' + esc(t.location) : ''}</div></div>
-        <div class="end"><div class="amount ${cls}">${x.sign < 0 ? '−' : x.sign > 0 ? '+' : ''}${fmt(Math.abs(t.amount), t.currency)}</div>${t.currency === 'USD' && t.fxRate && (t.type === 'expense' || t.type === 'income') ? `<div class="small muted">T.C. ${rateToString(t.fxRate)}</div>` : ''}</div>
-      </button>`; }).join('')}</div>`).join('') : `<div class="card empty">No hay movimientos ${f.type || f.account || f.category || f.q ? 'con estos filtros' : 'en este mes'}.<br><br><button class="btn primary" data-new>Registrar el primero</button></div>`}
+    <div class="list">${txRows(s, txs, { accountId: f.account || null, showDate: false })}</div>`).join('') : `<div class="card empty">No hay movimientos ${f.type || f.account || f.category || f.q ? 'con estos filtros' : 'en este mes'}.<br><br><button class="btn primary" data-new>Registrar el primero</button></div>`}
   <p class="small muted" style="text-align:center">${list.length} movimiento(s). Los saldos y obligaciones de apertura no aparecen aquí porque no son gastos.</p>
   `;
 }
