@@ -6,6 +6,7 @@ import { cityOn } from '../calendar.js';
 import { CITIES } from '../seed.js';
 import { isLiability, obligationsPending, TX_TYPES } from '../ledger.js';
 import { openSheet, closeSheet, esc, toast, confirmSheet, $, $$ } from '../ui.js';
+import { parseConsumo } from '../parse.js';
 
 const TYPES = [['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia'], ['exchange', 'Cambio']];
 
@@ -41,7 +42,7 @@ export function openQuickAdd(ctx, preset = {}) {
     type: editing?.type || preset.type || 'expense',
     amount: editing ? centsToInput(editing.amount) : preset.amount || '',
     currency: editing?.currency || preset.currency || d.currency,
-    payKey: editing ? (editing.methodId ? 'm:' + editing.methodId : editing.accountId) : preset.accountId || (s.recent.accounts[0] || (d.methodId ? 'm:' + d.methodId : d.accountId)),
+    payKey: editing ? (editing.methodId ? 'm:' + editing.methodId : editing.accountId) : (preset.methodId ? 'm:' + preset.methodId : preset.accountId) || (s.recent.accounts[0] || (d.methodId ? 'm:' + d.methodId : d.accountId)),
     toAccountId: editing?.toAccountId || preset.toAccountId || '',
     category: editing?.category || preset.category || null,
     date: editing?.date || preset.date || today(),
@@ -55,6 +56,18 @@ export function openQuickAdd(ctx, preset = {}) {
     fundId: editing?.fundId || '',
     fxRate: editing?.fxRate ? rateToString(editing.fxRate) : rateToString(s.settings.fx.valuation),
   };
+  let parsedNote = '';
+  function applyParsed(text) {
+    const r = parseConsumo(text, s, today());
+    if (!r) { parsedNote = 'No encontré un importe en ese texto. Revisa que hayas copiado el correo de consumo.'; return false; }
+    Object.assign(st, { type: r.type, amount: centsToInput(r.amount), currency: r.currency, date: r.date, description: r.description || st.description, toAccountId: r.toAccountId || '' });
+    if (r.accountId) st.payKey = r.methodId ? 'm:' + r.methodId : r.accountId;
+    if (r.category) st.category = r.category;
+    st.location = cityOn(s, st.date).city;
+    parsedNote = `Leído del correo: ${fmt(r.amount, r.currency)}${r.description ? ' en ' + esc(r.description) : ''}. Revisa cuenta y categoría y confirma.`;
+    return true;
+  }
+  if (preset.text) applyParsed(preset.text);
   if (st.location == null) st.location = cityOn(s, st.date).city;
 
   const sheet = openSheet(editing ? 'Editar movimiento' : 'Nuevo movimiento', '<form id="qa" novalidate></form>');
@@ -67,6 +80,8 @@ export function openQuickAdd(ctx, preset = {}) {
     if (pay && !isLiability(pay.a) && pay.a.type !== 'investment') st.currency = pay.a.currency;
     const kind = st.type === 'income' ? 'income' : 'expense';
     const cats = catOptions(s, kind);
+    const front = (arr, pred) => { const i = arr.findIndex(pred); if (i > 0) arr.unshift(arr.splice(i, 1)[0]); };
+    front(pays, (p) => p.key === st.payKey); front(cats, (c) => c.id === st.category);
     if ((st.type === 'expense' || st.type === 'income') && !cats.find((c) => c.id === st.category)) st.category = kind === 'expense' ? (s.recent.categories.find((id) => cats.some((c) => c.id === id)) || d.category) : 'remuneracion';
     if (st.type === 'exchange') st.toCurrency = st.currency === 'PEN' ? 'USD' : 'PEN';
     const toOptions = s.accounts.filter((a) => !a.archived && a.id !== pay?.accountId && (st.type === 'transfer' ? (isLiability(a) || a.type === 'investment' || a.currency === st.currency) : (a.type !== 'credit' ? a.currency === st.toCurrency : true)));
@@ -76,6 +91,9 @@ export function openQuickAdd(ctx, preset = {}) {
     const rateEff = st.type === 'exchange' ? effectiveRate(st.currency === 'PEN' ? toCents(st.amount) : toCents(st.toAmount), st.currency === 'USD' ? toCents(st.amount) : toCents(st.toAmount)) : null;
 
     form.innerHTML = `
+      ${editing ? '' : `<button type="button" class="btn block" data-paste style="margin-bottom:10px">Pegar correo de consumo</button>
+      <div data-paste-box hidden><textarea class="input" rows="4" data-paste-text placeholder="Pega aquí el texto del correo o la notificación"></textarea><button type="button" class="btn primary block" data-paste-go style="margin:8px 0 10px">Leer</button></div>`}
+      ${parsedNote ? `<div class="notice ${parsedNote.startsWith('No ') ? 'warn' : 'info'}"><span class="dot"></span><div>${parsedNote}</div></div>` : ''}
       <div class="seg" role="tablist" style="margin-bottom:12px">${TYPES.map(([k, l]) => `<button type="button" data-type="${k}" class="${st.type === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="amount-wrap">
         <input class="amount-input" name="amount" inputmode="decimal" placeholder="0.00" value="${esc(st.amount)}" aria-label="Importe" autocomplete="off">
@@ -117,6 +135,15 @@ export function openQuickAdd(ctx, preset = {}) {
   form.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     if (!t) return;
+    if (t.hasAttribute('data-paste')) {
+      sync();
+      let text = '';
+      try { text = await navigator.clipboard.readText(); } catch { text = ''; }
+      if (text && applyParsed(text)) { draw(); return; }
+      const box = form.querySelector('[data-paste-box]'); box.hidden = false; form.querySelector('[data-paste-text]').focus();
+      return;
+    }
+    if (t.hasAttribute('data-paste-go')) { sync(); applyParsed(form.querySelector('[data-paste-text]').value); draw(); return; }
     if (t.dataset.type) { sync(); st.type = t.dataset.type; st.toAccountId = ''; draw(); }
     else if (t.dataset.cur) { sync(); st.currency = t.dataset.cur; draw(); }
     else if (t.dataset.cat) { sync(); st.category = t.dataset.cat; draw(); }

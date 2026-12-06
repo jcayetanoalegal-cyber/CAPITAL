@@ -262,16 +262,12 @@ const INSTALL = `<ol style="padding-left:18px;margin:0">
   <p class="muted">La instalación requiere que CAPITAL esté publicada en una dirección HTTPS propia (ver guía de despliegue). La vista previa dentro de Claude no se puede instalar como app.</p>`;
 
 function shortcutsHTML() {
-  const base = location.origin + location.pathname;
-  return `<p>CAPITAL acepta enlaces que abren el registro rápido ya rellenado. Funciona con Atajos de Apple y con el botón de acción del iPhone 17 Pro Max.</p>
-  <p><b>Formato:</b><br><code style="word-break:break-all">${esc(base)}#/add?type=expense&amp;amount=12&amp;category=comidas&amp;account=m:yape&amp;desc=Almuerzo</code></p>
-  <p><b>Crear el atajo:</b></p>
-  <ol style="padding-left:18px;margin:0"><li>Atajos › nuevo atajo › acción <b>Solicitar entrada</b> (número) con el texto "Importe".</li>
-  <li>Acción <b>URL</b> con el formato anterior, sustituyendo el importe por la variable "Entrada proporcionada".</li>
-  <li>Acción <b>Abrir URL</b>.</li>
-  <li>Ajustes › Botón de acción › Atajo › elige el atajo.</li></ol>
-  <p>Parámetros: <code>type</code> (expense, income, transfer, exchange), <code>amount</code>, <code>currency</code> (PEN/USD), <code>category</code> (${['comidas', 'transporte', 'pareja', 'familia'].join(', ')}…), <code>account</code> (id de cuenta, p.ej. <code>bcp-pen</code>, o <code>m:yape</code>), <code>desc</code>.</p>
-  <p class="muted">El atajo abre la app para que confirmes; no registra en segundo plano. Las notificaciones con la app cerrada no están implementadas en esta fase: usa la exportación .ics para recibir avisos en Calendario de Apple.</p>`;
+  return `<p><b>Registrar un consumo desde el correo del banco</b></p>
+  <ol style="padding-left:18px;margin:0"><li>En Mail, abre el correo de consumo, mantén el dedo sobre el texto › <b>Seleccionar todo</b> › <b>Copiar</b>.</li>
+  <li>Abre CAPITAL desde su icono y toca <b>Pegar correo</b> (en Inicio o en el botón +).</li>
+  <li>Revisa importe, tarjeta y categoría y toca <b>Registrar</b>.</li></ol>
+  <p>CAPITAL reconoce importes en soles y dólares, el comercio, la fecha, la tarjeta o cuenta (Interbank, BBVA, Falabella, BCP, Yape) y sugiere una categoría. Nunca registra nada sin tu confirmación ni se conecta a tu banco.</p>
+  <p class="muted">Importante en iPhone: un Atajo que abre un enlace lo abre en Safari, y Safari guarda datos separados de la app instalada. Por eso el método recomendado es copiar y pegar dentro de la app. Las notificaciones con la app cerrada no están implementadas en esta fase: usa la exportación .ics para recibir avisos en Calendario de Apple.</p>`;
 }
 
 const ROADMAP = `<p><b>Fase 1 — implementado y verificado</b></p>

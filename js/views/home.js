@@ -84,7 +84,7 @@ export function render(s, ctx) {
     <div><div class="small muted">Hoy puedes gastar en comidas y transporte</div>
       <div class="big2 num ${da.available < 0 ? 'neg' : 'pos'}" data-anim="da" data-v="${da.available}">${fmt(da.available)}</div>
       <div class="small muted">Presupuesto de hoy ${fmt(da.todayBudget)} ${da.carry >= 0 ? '+ margen' : '− exceso'} acumulado del mes ${fmt(Math.abs(da.carry))}${da.todaySpent ? ` · hoy llevas ${fmt(da.todaySpent)}` : ''}</div></div>
-    <button class="btn sm" data-quick>+ Gasto</button>
+    <div style="display:grid;gap:6px;flex:none"><button class="btn sm" data-quick>+ Gasto</button><button class="btn sm" data-quick-paste>Pegar correo</button></div>
   </div>
 
   ${al.slice(0, 4).map((a) => `<div class="notice ${a.level}"><span class="dot"></span><div>${a.html}</div></div>`).join('')}
@@ -132,6 +132,10 @@ export function bind(root, s, ctx) {
     const sub = e.target.closest('[data-sub]');
     if (sub) { e.preventDefault(); ctx.go('planificacion', sub.dataset.sub); return; }
     if (e.target.closest('[data-quick]')) { ctx.quickAdd({ type: 'expense' }); return; }
+    if (e.target.closest('[data-quick-paste]')) {
+      (async () => { let text = ''; try { text = await navigator.clipboard.readText(); } catch {} ctx.quickAdd(text ? { text } : {}); if (!text) setTimeout(() => document.querySelector('[data-paste]')?.click(), 350); })();
+      return;
+    }
     if (e.target.closest('[data-payday]')) {
       const pay = paydayPending(s, ctx.today);
       ctx.quickAdd({ type: 'income', category: 'remuneracion', amount: (pay.amount / 100).toFixed(2), accountId: pay.accountId, date: pay.date, description: 'Remuneración' });

@@ -93,7 +93,7 @@ function handleDeepLink() {
   render();
   ctx.quickAdd({
     type: p.get('type') || 'expense', amount: p.get('amount') || '', currency: p.get('currency') || undefined,
-    category: p.get('category') || undefined, accountId: p.get('account') || undefined, description: p.get('desc') || '',
+    category: p.get('category') || undefined, accountId: p.get('account') || undefined, description: p.get('desc') || '', text: p.get('text') || undefined,
   });
   return true;
 }
