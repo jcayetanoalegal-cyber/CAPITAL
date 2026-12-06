@@ -5,6 +5,8 @@ import { daysInRange, weekday, monthStart, monthEnd, diffDays, addMonths, addDay
 import { cityOn, restPeriods, eventsIn } from './calendar.js';
 import { mulFrac, toPen } from './money.js';
 import { results, obligationsPending, position } from './ledger.js';
+import { installmentsInMonth } from './financing.js';
+import { activeProjects, projectSummary } from './projects.js';
 
 /** Ocurrencias de viajes por tipo cuyo inicio cae en [from, to]. */
 export function tripOccurrences(state, type, from, to) {
@@ -112,10 +114,23 @@ export function cashflow(state, today, horizon) {
     if (!o.dueDate) undated.push(o);
     obligations += o.pending.PEN + toPen(o.pending.USD, 'USD', rate);
   }
+  // Cuotas de financiamientos que vencen en el horizonte (solo las no facturadas aún)
+  let installments = 0;
+  for (let m = monthStart(addDays(today, 1)); m <= end; m = addMonths(m, 1)) {
+    const due = state.accounts.find((a) => a.id === 'ibk-tc')?.card?.dueDay || 15;
+    const d = dayOfMonth(m, due);
+    if (d > today && d <= end) installments += installmentsInMonth(state, m.slice(0, 7));
+  }
+  // Pagos de viajes/proyectos pendientes en su fecha de pago (o la del viaje si no hay otra)
+  let projects = 0;
+  for (const p of activeProjects(state)) {
+    const ps = projectSummary(state, p);
+    if (ps.payDate > today && ps.payDate <= end) projects += ps.pendingPay;
+  }
   const start = pos.liquidity;
   return {
-    horizon, end, start, income, spend, obligations,
-    final: start + income - spend - obligations,
+    horizon, end, start, income, spend, obligations, installments, projects,
+    final: start + income - spend - obligations - installments - projects,
     finalBeforeStart: income - spend - obligations,
     startComplete: pos.complete,
     undatedObligations: undated.length,

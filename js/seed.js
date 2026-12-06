@@ -166,7 +166,10 @@ export function defaultState() {
     transactions: [],
     events: [],
     dayOverrides: {},
-    flights: {}, // fecha de inicio del viaje/descanso -> {bought: true, price}
+    flights: {}, // fecha de inicio del viaje/descanso -> {bought: true}
+    financings: [],
+    projects: [],
+    updates: {}, // actualizaciones de datos ya aplicadas
     recent: { accounts: [], categories: [] },
   };
 }

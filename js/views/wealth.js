@@ -5,7 +5,7 @@ import { fmt, toCents, centsToInput, rateToString } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addMonths, MONTH_NAMES } from '../dates.js';
 import { esc, bar, openSheet, closeSheet, toast, formData, confirmSheet, columns, $ } from '../ui.js';
 
-const GROUPS = [['bank', 'Cuentas bancarias'], ['cash', 'Efectivo'], ['credit', 'Tarjetas de crédito'], ['investment', 'Inversiones'], ['loan', 'Préstamos']];
+const GROUPS = [['bank', 'Cuentas bancarias'], ['cash', 'Efectivo'], ['credit', 'Tarjetas de crédito'], ['investment', 'Inversiones'], ['protected', 'Activos protegidos'], ['loan', 'Préstamos']];
 
 export function render(s, ctx) {
   const p = position(s, ctx.today);

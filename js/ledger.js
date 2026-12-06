@@ -19,6 +19,7 @@ export const ACCOUNT_TYPES = {
   cash: 'Efectivo',
   credit: 'Tarjeta de crédito',
   investment: 'Inversión',
+  protected: 'Activo protegido (CTS)',
   loan: 'Préstamo',
 };
 
@@ -146,7 +147,7 @@ export function accountBalance(state, accountId, currency, bal = balances(state)
 export function position(state, upTo) {
   const rate = state.settings.fx.valuation;
   const bal = balances(state, upTo);
-  let liquidity = 0, investments = 0, debt = 0;
+  let liquidity = 0, investments = 0, debt = 0, protectedAssets = 0;
   const pending = [];
   const partial = [];
   const byCurrency = { PEN: 0, USD: 0 };
@@ -161,6 +162,7 @@ export function position(state, upTo) {
       const pen = toPen(b.value, cur, rate);
       if (isLiquid(a)) { liquidity += pen; byCurrency[cur] += b.value; }
       else if (a.type === 'investment') investments += pen;
+      else if (a.type === 'protected') protectedAssets += pen;
       else if (isLiability(a)) debt += -pen; // deuda positiva
     }
     if (cardIsPartial(a) && !a.archived) partial.push(a);
@@ -172,7 +174,9 @@ export function position(state, upTo) {
     liquidity,
     investments,
     debt,
-    netWorth: liquidity + investments - debt,
+    protectedAssets,
+    financialAssets: liquidity + investments + protectedAssets,
+    netWorth: liquidity + investments + protectedAssets - debt,
     reserved,
     available: liquidity - reserved,
     freeAfterObligations: liquidity - reserved - obligationsDue,

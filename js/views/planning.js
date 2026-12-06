@@ -8,8 +8,9 @@ import { fmtDate, monthStart, monthEnd, addMonths, daysInRange, weekday, diffDay
 import { CITIES } from '../seed.js';
 import { esc, bar, openSheet, closeSheet, toast, formData, confirmSheet, download, $ } from '../ui.js';
 import { alerts } from './home.js';
+import * as p27 from './plan2027.js';
 
-const SUBS = [['presupuesto', 'Presupuesto'], ['calendario', 'Calendario'], ['obligaciones', 'Obligaciones'], ['fondos', 'Fondos']];
+const SUBS = [['presupuesto', 'Presupuesto'], ['calendario', 'Calendario'], ['obligaciones', 'Obligaciones'], ['fondos', 'Fondos'], ['viajes', 'Viajes'], ['escenarios', 'Escenarios']];
 let month = null;
 const catName = (s, id) => s.categories.find((c) => c.id === id)?.name || id;
 const catColor = (s, id) => s.categories.find((c) => c.id === id)?.color || '#94A3B8';
@@ -17,10 +18,10 @@ const catColor = (s, id) => s.categories.find((c) => c.id === id)?.color || '#94
 export function render(s, ctx) {
   month ||= monthStart(ctx.today);
   const sub = ctx.sub.planificacion || 'presupuesto';
-  const body = { presupuesto: budget, calendario: calendar, obligaciones, fondos: funds }[sub](s, ctx);
+  const body = { presupuesto: budget, calendario: calendar, obligaciones, fondos: funds, viajes: p27.trips, escenarios: p27.scenarios }[sub](s, ctx);
   return `
   <div class="topbar"><h1>Planificación</h1></div>
-  <div class="seg" style="margin-bottom:14px">${SUBS.map(([k, l]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="seg seg3" style="margin-bottom:14px">${SUBS.map(([k, l]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   ${sub === 'presupuesto' || sub === 'calendario' ? monthNav() : ''}
   ${body}`;
 }
@@ -262,6 +263,7 @@ function obligaciones(s, ctx) {
       <div class="main"><div class="title">${esc(o.title)}</div><div class="meta">${esc(acc?.name || '')} · ${o.dueDate ? 'vence ' + fmtDate(o.dueDate) : '<span class="warn">vencimiento pendiente</span>'}${o.minimum?.PEN != null ? ' · mínimo ' + fmt(o.minimum.PEN) : ''}</div></div>
       <div class="end">${st.done ? '<span class="badge ok">Pagada</span>' : `<div class="amount neg">${fmt(st.pending.PEN)}</div>${st.pending.USD ? `<div class="amount neg small">${fmt(st.pending.USD, 'USD')}</div>` : ''}`}</div>
     </button>`; }).join('') || '<div class="empty">Sin obligaciones.</div>'}</div>
+  ${p27.financingBlock(s)}
   <p class="small muted">Las obligaciones iniciales son saldos de apertura de las tarjetas: no generan gastos. Al pagarlas se registra una transferencia que reduce tu efectivo y tu deuda, sin volver a contar el gasto. No representan necesariamente toda la deuda: registra cuotas futuras y consumos no facturados en cada tarjeta (Patrimonio).</p>`;
 }
 
@@ -398,6 +400,7 @@ export function evaluateFlight(s, price) {
 }
 
 export function bind(root, s, ctx) {
+  p27.bind(root, s, ctx);
   const fp = root.querySelector('[data-fprice]');
   fp?.addEventListener('input', () => { const v = toCents(fp.value); root.querySelector('[data-fout]').innerHTML = v ? evaluateFlight(s, v) : 'Umbrales editables en Más › Parámetros.'; });
   root.addEventListener('click', (e) => {
@@ -416,5 +419,6 @@ export function bind(root, s, ctx) {
     else if (b.hasAttribute('data-new-ob')) obligationSheet(s, ctx, null);
     else if (b.dataset.fund) fundSheet(s, ctx, s.funds.find((x) => x.id === b.dataset.fund));
     else if (b.hasAttribute('data-new-fund')) fundSheet(s, ctx, null);
+    else if (b.dataset.pjFund) fundSheet(s, ctx, s.funds.find((x) => x.id === b.dataset.pjFund));
   });
 }

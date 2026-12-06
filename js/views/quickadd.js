@@ -54,6 +54,8 @@ export function openQuickAdd(ctx, preset = {}) {
     provider: editing?.provider || '',
     obligationId: editing?.obligationId || preset.obligationId || '',
     fundId: editing?.fundId || '',
+    projectId: editing?.projectId || preset.projectId || '',
+    financingId: editing?.financingId || '',
     fxRate: editing?.fxRate ? rateToString(editing.fxRate) : rateToString(s.settings.fx.valuation),
   };
   let parsedNote = '';
@@ -121,6 +123,10 @@ export function openQuickAdd(ctx, preset = {}) {
       </div>
       ${st.type === 'expense' ? `
         <label class="field"><span>Usar dinero reservado de un fondo (opcional)</span><select class="input" name="fundId"><option value="">No, gasto ordinario</option>${funds.map((f) => `<option value="${f.id}" ${st.fundId === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>` : ''}
+      ${st.type === 'expense' && (s.projects || []).some((p) => !p.archived) ? `
+        <label class="field"><span>Proyecto de viaje (opcional)</span><select class="input" name="projectId"><option value="">Ninguno</option>${s.projects.filter((p) => !p.archived).map((p) => `<option value="${p.id}" ${st.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+      ${st.type === 'transfer' && (s.financings || []).some((f) => f.accountId === st.toAccountId) ? `
+        <label class="field"><span>Pago anticipado de un financiamiento (opcional)</span><select class="input" name="financingId"><option value="">No, pago normal</option>${s.financings.filter((f) => f.accountId === st.toAccountId).map((f) => `<option value="${f.id}" ${st.financingId === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>` : ''}
       <label class="field"><span>Descripción (opcional)</span><input class="input" name="description" value="${esc(st.description)}" placeholder="${st.type === 'expense' ? 'Ej. almuerzo' : ''}" autocomplete="off"></label>
       <div class="err" id="qa-err" hidden></div>
       <button class="btn primary block" type="submit">${editing ? 'Guardar cambios' : 'Registrar ' + TX_TYPES[st.type].toLowerCase()}</button>
@@ -185,6 +191,8 @@ export function openQuickAdd(ctx, preset = {}) {
       if (st.currency === 'USD') tx.fxRate = toRate(st.fxRate) || s.settings.fx.valuation;
     }
     if (st.type === 'expense' && st.fundId) tx.fundId = st.fundId;
+    if (st.type === 'expense' && st.projectId) tx.projectId = st.projectId;
+    if (st.type === 'transfer' && st.financingId) tx.financingId = st.financingId;
     if (st.type === 'transfer') { tx.toAccountId = st.toAccountId; if (st.obligationId) tx.obligationId = st.obligationId; }
     if (st.type === 'exchange') {
       tx.toAccountId = st.toAccountId; tx.toCurrency = st.toCurrency; tx.toAmount = toCents(st.toAmount); tx.provider = st.provider || undefined;

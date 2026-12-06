@@ -216,3 +216,6 @@ a { color: var(--brand); font-weight: 600; text-decoration: none; }
 .today-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .today-card .big2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 .today-card .btn { white-space: nowrap; flex: none; }
+.seg.seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chip[disabled] { opacity: 1; }
+table th { font-weight: 600; font-size: 12px; }

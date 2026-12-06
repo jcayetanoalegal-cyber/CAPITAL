@@ -3,6 +3,10 @@
 
 import { defaultState, SCHEMA_VERSION } from './seed.js';
 import { validateTx, validateFundMove, txPen } from './ledger.js';
+import { apply as applyUpdate2027 } from './update2027.js';
+
+/** Estado de una instalación nueva: configuración inicial + actualización de diciembre 2026. */
+export const initialState = () => applyUpdate2027(defaultState()).state;
 
 const DB = 'capital';
 const STORE = 'kv';
@@ -47,7 +51,7 @@ export async function load() {
   if (!raw) {
     try { const s = localStorage.getItem('capital-state'); raw = s ? JSON.parse(s) : null; } catch { raw = null; }
   }
-  state = raw ? migrate(raw) : defaultState();
+  state = raw ? migrate(raw) : initialState();
   if (!raw) await persist();
   try { navigator.storage?.persist?.(); } catch { /* opcional */ }
   return state;
@@ -163,10 +167,17 @@ export async function restore(newState) {
 }
 
 export async function resetAll() {
-  state = defaultState();
+  state = initialState();
   await persist();
   for (const fn of listeners) fn(state);
 }
 
 /** Solo para pruebas: inicializa el estado en memoria. */
 export function _setState(s) { state = s; }
+
+/** Aplica la actualización de diciembre 2026 sobre los datos existentes (solo completa, no sobrescribe). */
+export function applyDataUpdate() {
+  let log = [];
+  commit((s) => { log = applyUpdate2027(s).log; });
+  return log;
+}
