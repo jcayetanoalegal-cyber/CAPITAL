@@ -10,6 +10,8 @@ import * as wealth from './views/wealth.js';
 import * as more from './views/more.js';
 import * as setup from './views/setup.js';
 import * as siri from './views/siri.js';
+import { pullSiri, getCloud } from './cloud.js';
+import { fmt } from './money.js';
 
 const VIEWS = {
   inicio: { label: 'Inicio', icon: 'home', mod: home },
@@ -147,7 +149,18 @@ async function boot() {
   }
   // Bloqueo al volver a primer plano tras 5 minutos
   let hiddenAt = 0;
+  // Gastos dictados a Siri: se recogen al abrir, al volver a la app y cada 45 s mientras está a la vista.
+  const pull = async () => {
+    if (document.hidden || !getCloud()) return;
+    const { saved, review } = await pullSiri(store.get(), today(), store.saveTx);
+    if (saved.length) toast(saved.length === 1 ? `Siri: ${saved[0].description} ${fmt(saved[0].amount, saved[0].currency)} registrado` : `Siri: ${saved.length} gastos registrados`);
+    else if (review.length && currentView() !== 'siri') toast(`Siri: ${review.length} gasto(s) por revisar en Gastos de Siri`);
+    if (currentView() === 'siri') render();
+  };
+  pull();
+  setInterval(pull, 45000);
   document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden) pull();
     if (document.hidden) { hiddenAt = Date.now(); store.flush(); }
     else if (store.get().settings.pinHash && Date.now() - hiddenAt > 5 * 60 * 1000 && !$('.lock')) await lockScreen();
   });

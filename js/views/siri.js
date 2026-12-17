@@ -6,6 +6,30 @@ import { fmtDate } from '../dates.js';
 import { validateTx } from '../ledger.js';
 import { esc, toast, openSheet } from '../ui.js';
 import { payOptions } from './quickadd.js';
+import { getCloud, setCloud, testCloud, pullSiri, closeIssue, lastReview, lastError, DEFAULT_REPO } from '../cloud.js';
+
+export const SIRI_HELP_CLOUD = `
+  <p style="margin-top:0">Así cada gasto que le dictes a Siri queda guardado al instante en un buzón privado y gratis de tu GitHub, y CAPITAL lo registra solo. Se hace una sola vez.</p>
+  <p><b>Paso 1. Crea la llave (token) en GitHub</b>, en Safari con tu cuenta:</p>
+  <ol style="padding-left:18px;margin:0 0 10px">
+    <li>Abre <b>github.com/settings/personal-access-tokens/new</b></li>
+    <li><b>Token name</b>: escribe <b>CAPITAL Siri</b>. <b>Expiration</b>: elige la opción más larga.</li>
+    <li><b>Repository access</b>: toca <b>Only select repositories</b> y elige <b>capital-gastos</b>.</li>
+    <li>En <b>Permissions</b> › <b>Repository permissions</b> busca <b>Issues</b> y pon <b>Read and write</b>.</li>
+    <li>Baja y toca <b>Generate token</b>. Toca el botón de copiar (el token empieza con <b>github_pat_</b>). Es como una contraseña: no se lo pases a nadie.</li>
+  </ol>
+  <p><b>Paso 2. Pégalo en CAPITAL</b>: aquí mismo, en "Al instante", pega el token y toca <b>Conectar</b>. Se guarda solo en este iPhone.</p>
+  <p><b>Paso 3. Cambia el atajo "Anotar gasto"</b> en la app Atajos (mantén el dedo sobre él › Editar):</p>
+  <ol style="padding-left:18px;margin:0 0 10px">
+    <li>Borra la acción <b>Añadir a nota</b> (desliza a la izquierda o toca la ×). Deja <b>Dictar texto</b>.</li>
+    <li>Busca y agrega <b>Obtener contenido de URL</b>. En URL escribe:<br><b style="word-break:break-all">https://api.github.com/repos/${DEFAULT_REPO}/issues</b></li>
+    <li>Toca la flechita de esa acción para ver más opciones. <b>Método</b>: <b>POST</b>.</li>
+    <li><b>Encabezados</b> › Añadir nuevo encabezado. Clave: <b>Authorization</b>. Valor: escribe <b>Bearer</b>, un espacio y pega tu token.</li>
+    <li><b>Cuerpo de la solicitud</b>: <b>JSON</b> › Añadir nuevo campo › <b>Texto</b>. Clave: <b>title</b>. Valor: toca <b>Texto dictado</b> en la barra sobre el teclado.</li>
+    <li>Opcional: agrega <b>Mostrar notificación</b> con "Gasto anotado". Toca <b>OK</b>.</li>
+  </ol>
+  <p>Pruébalo: "Oye Siri, anotar gasto" › "1 sol prueba". Abre CAPITAL y verás el aviso de registrado (luego puedes borrarlo en Movimientos).</p>
+  <p class="muted" style="margin-bottom:0">Siri necesita internet para enviar el gasto. La fecha es la del momento en que lo dices. Si algo no se entiende (por ejemplo, sin monto), queda esperando aquí en "Por revisar" y no se pierde.</p>`;
 
 // Estado de la pantalla (sobrevive a los redibujos que provoca cada guardado).
 let items = null; // [{ key, line, ok, dup, error, tx, on }]
@@ -62,10 +86,39 @@ function rowHTML(it, i, s) {
   </div>`;
 }
 
+let cloudMsg = '';
+
+function cloudHTML() {
+  const c = getCloud();
+  if (!c) {
+    return `<div class="card">
+      <div style="font-weight:650">Al instante</div>
+      <p class="small" style="margin:4px 0 8px">Para que cada gasto que le dices a Siri se registre solo, sin copiar nada. Primero sigue la guía (botón de abajo) y luego pega aquí tu token.</p>
+      <label class="field"><span>Token de GitHub</span><input class="input" data-token type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <label class="field"><span>Repositorio</span><input class="input" data-repo autocapitalize="off" spellcheck="false" value="${esc(DEFAULT_REPO)}"></label>
+      ${cloudMsg ? `<div class="notice warn" style="margin:8px 0 0"><span class="dot"></span><div>${esc(cloudMsg)}</div></div>` : ''}
+      <button class="btn primary block" data-connect style="margin-top:8px">Conectar</button>
+      <button class="btn block" data-help-cloud style="margin-top:8px">Guía: Siri al instante</button>
+    </div>`;
+  }
+  return `<div class="card">
+    <div style="font-weight:650">Al instante: conectado</div>
+    <p class="small" style="margin:4px 0 8px">Lo que le dictas a Siri se registra solo al abrir CAPITAL (y cada minuto mientras está abierta).${lastError ? ` <b>${esc(lastError)}</b>` : ''}</p>
+    ${lastReview.length ? `<div class="section-title" style="margin-top:4px">Por revisar (${lastReview.length})</div>
+      ${lastReview.map((it) => `<div class="row" style="padding:8px 0"><div class="main"><div class="title">“${esc(it.said)}”</div><div class="meta">${esc(it.error)}</div></div>
+        <div class="end" style="display:grid;gap:4px"><button class="btn sm" data-fix="${it.number}">Corregir</button><button class="btn sm" data-drop="${it.number}">Descartar</button></div></div>`).join('')}` : ''}
+    ${cloudMsg ? `<div class="notice info" style="margin:8px 0"><span class="dot"></span><div>${esc(cloudMsg)}</div></div>` : ''}
+    <div class="grid2" style="gap:8px"><button class="btn" data-pull>Revisar ahora</button><button class="btn" data-help-cloud>Ver guía</button></div>
+    <button class="link small" data-disconnect style="margin-top:8px">Desconectar este iPhone</button>
+  </div>`;
+}
+
 export function render(s) {
   const count = items ? items.filter((x) => x.on).length : 0;
   return `
   <div class="topbar"><div><a href="#/inicio" class="link small">‹ Inicio</a><h1>Gastos de Siri</h1></div></div>
+  ${cloudHTML()}
+  <div class="section-title">Desde la nota (sin conexión)</div>
   <p class="small" style="color:var(--text-2);margin-top:-4px">Copia el texto de tu nota <b>Gastos CAPITAL</b> y toca el botón. Revisa cada gasto y regístralos todos juntos.</p>
   <button class="btn primary block" data-clip>Traer gastos copiados</button>
   <details style="margin:10px 0"><summary class="small link">O pégalos aquí a mano</summary>
@@ -76,7 +129,7 @@ export function render(s) {
     <div class="section-title">${items.filter((x) => x.ok && !x.dup).length} gasto(s) nuevo(s)${items.some((x) => x.dup) ? ` · ${items.filter((x) => x.dup).length} ya registrado(s)` : ''}</div>
     ${items.map((it, i) => rowHTML(it, i, s)).join('')}
     <button class="btn primary block" data-save ${count ? '' : 'disabled'} style="margin:12px 0">Registrar ${count} gasto(s)</button>`}
-  <button class="btn block" data-help style="margin:12px 0 24px">Cómo configurar Siri (una sola vez)</button>`;
+  <button class="btn block" data-help style="margin:12px 0 24px">Guía: Siri con la nota</button>`;
 }
 
 export function bind(root, s, ctx) {
@@ -99,6 +152,36 @@ export function bind(root, s, ctx) {
     if (['pay', 'amount'].includes(e.target.dataset.f)) ctx.render();
   });
   root.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-help-cloud]')) { openSheet('Siri al instante', `<div class="card small" style="line-height:1.55">${SIRI_HELP_CLOUD}</div>`); return; }
+    if (e.target.closest('[data-connect]')) {
+      const token = root.querySelector('[data-token]').value.trim();
+      const repo = root.querySelector('[data-repo]').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+      if (!token) { cloudMsg = 'Pega el token primero.'; ctx.render(); return; }
+      cloudMsg = 'Probando…'; ctx.render();
+      let err;
+      try { err = await testCloud({ token, repo }); } catch { err = 'No hay conexión con GitHub. Prueba de nuevo.'; }
+      if (err) { cloudMsg = err; ctx.render(); return; }
+      setCloud({ token, repo });
+      cloudMsg = 'Conectado. Ahora cambia el atajo (Ver guía, paso 3).';
+      const r = await pullSiri(store.get(), ctx.today, store.saveTx);
+      if (r.saved.length) toast(`Siri: ${r.saved.length} gasto(s) registrado(s)`);
+      ctx.render(); return;
+    }
+    if (e.target.closest('[data-pull]')) {
+      const r = await pullSiri(store.get(), ctx.today, store.saveTx);
+      cloudMsg = lastError || (r.saved.length ? `${r.saved.length} gasto(s) registrado(s).` : 'No hay gastos nuevos.');
+      ctx.render(); return;
+    }
+    if (e.target.closest('[data-disconnect]')) { setCloud(null); cloudMsg = ''; ctx.render(); return; }
+    const drop = e.target.closest('[data-drop]') || e.target.closest('[data-fix]');
+    if (drop) {
+      const num = Number(drop.dataset.drop || drop.dataset.fix);
+      const it = lastReview.find((x) => x.number === num);
+      try { await closeIssue(getCloud(), num); } catch { toast('No pude conectar con GitHub'); return; }
+      lastReview.splice(lastReview.indexOf(it), 1);
+      if (drop.dataset.fix) ctx.quickAdd({ type: 'expense', description: it?.said || '', ...(it?.tx ? { amount: centsToInput(it.tx.amount), date: it.tx.date } : {}) });
+      ctx.render(); return;
+    }
     if (e.target.closest('[data-help]')) { openSheet('Registrar gastos con Siri', `<div class="card small" style="line-height:1.55">${SIRI_HELP}</div>`); return; }
     if (e.target.closest('[data-clip]')) {
       let text = '';

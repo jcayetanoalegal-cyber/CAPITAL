@@ -43,3 +43,17 @@ test('líneas pegadas, título de la nota y duplicados', () => {
   const again = parseSiriList(text, s, T);
   assert.deepEqual(again.map((r) => r.dup), [true, false, false]);
 });
+
+test('issue de GitHub -> gasto con fecha de Lima y sin duplicar', async () => {
+  const { issueToItem, limaDate } = await import('../js/cloud.js');
+  const s = defaultState();
+  assert.equal(limaDate('2026-12-18T03:30:00Z'), '17/12/2026'); // 22:30 en Lima
+  const it = issueToItem({ id: 99, number: 3, title: '25 soles almuerzo', created_at: '2026-12-18T03:30:00Z' }, s, '2026-12-18');
+  assert.deepEqual([it.ok, it.tx.date, it.tx.amount, it.tx.siriKey], [true, '2026-12-17', 2500, 'gh-99']);
+  s.transactions.push({ ...it.tx, id: 'a' });
+  assert.equal(issueToItem({ id: 99, number: 3, title: '25 soles almuerzo', created_at: '2026-12-18T03:30:00Z' }, s, T).dup, true);
+  const bad = issueToItem({ id: 100, number: 4, title: 'compré pan', created_at: '2026-12-17T15:00:00Z' }, s, T);
+  assert.equal(bad.ok, false);
+  const usd = issueToItem({ id: 101, number: 5, title: '5 dólares chicle', created_at: '2026-12-17T15:00:00Z' }, s, T);
+  assert.equal(usd.ok, false); // Yape (BCP soles) no opera en dólares: queda por revisar
+});

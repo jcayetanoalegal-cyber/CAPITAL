@@ -264,7 +264,7 @@ const INSTALL = `<ol style="padding-left:18px;margin:0">
 
 function shortcutsHTML() {
   return `<p><b>Dictar gastos a Siri</b></p>
-  <p>Di "Oye Siri, anotar gasto" y el gasto. Siri lo apunta en la nota <b>Gastos CAPITAL</b> y luego lo traes a la app desde Inicio › <b>Gastos de Siri</b>. Ahí mismo está el botón <b>Cómo configurar Siri</b>.</p>
+  <p>Di "Oye Siri, anotar gasto" y el gasto. Con la guía <b>Siri al instante</b> (Inicio › <b>Gastos de Siri</b>) el gasto se registra solo, sin copiar nada.</p>
   <p><b>Registrar un consumo desde el correo del banco</b></p>
   <ol style="padding-left:18px;margin:0"><li>En Mail, abre el correo de consumo, mantén el dedo sobre el texto › <b>Seleccionar todo</b> › <b>Copiar</b>.</li>
   <li>Abre CAPITAL desde su icono y toca <b>Pegar correo</b> (en Inicio o en el botón +).</li>
