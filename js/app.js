@@ -9,6 +9,7 @@ import * as planning from './views/planning.js';
 import * as wealth from './views/wealth.js';
 import * as more from './views/more.js';
 import * as setup from './views/setup.js';
+import * as siri from './views/siri.js';
 
 const VIEWS = {
   inicio: { label: 'Inicio', icon: 'home', mod: home },
@@ -19,7 +20,7 @@ const VIEWS = {
 };
 
 // Pantallas sin pestaña propia (se resaltan con la pestaña "padre").
-const HIDDEN = { setup: { mod: setup, parent: 'inicio' } };
+const HIDDEN = { setup: { mod: setup, parent: 'inicio' }, siri: { mod: siri, parent: 'inicio' } };
 
 export const PERIODS = {
   month: { label: 'Este mes', range: (t) => [monthStart(t), monthEnd(t)] },

@@ -11,7 +11,7 @@ import { parseConsumo } from '../parse.js';
 const TYPES = [['expense', 'Gasto'], ['income', 'Ingreso'], ['transfer', 'Transferencia'], ['exchange', 'Cambio']];
 
 /** Medios de pago: cuentas activas + métodos asociados (Yape -> BCP) sin duplicar saldos. */
-function payOptions(s, type) {
+export function payOptions(s, type) {
   const accs = s.accounts.filter((a) => !a.archived).sort((a, b) => a.order - b.order);
   const out = [];
   for (const a of accs) {

@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultState } from '../js/seed.js';
+import { parseSiriList } from '../js/siri.js';
+import { validateTx } from '../js/ledger.js';
+const T = '2026-12-17';
+const one = (line, s = defaultState()) => parseSiriList(line, s, T)[0];
+
+test('gasto dictado simple con fecha del atajo', () => {
+  const r = one('16 dic 2026, 14:35 | 25 soles almuerzo');
+  assert.deepEqual([r.tx.date, r.tx.amount, r.tx.currency, r.tx.category, r.tx.description, r.tx.accountId, r.tx.methodId], ['2026-12-16', 2500, 'PEN', 'comidas', 'Almuerzo', 'bcp-pen', 'yape']);
+});
+
+test('formatos de monto: con céntimos, lucas, S/, palabras, dólares', () => {
+  assert.equal(one('| 12 con 50 menú').tx.amount, 1250);
+  assert.equal(one('| taxi 8 lucas').tx.amount, 800);
+  assert.equal(one('| S/ 3.50 pan').tx.amount, 350);
+  assert.equal(one('| veinticinco soles cena').tx.amount, 2500);
+  assert.equal(one('| treinta y cinco soles recarga').tx.amount, 3500);
+  const u = one('| 15 dólares Netflix con tarjeta BBVA');
+  assert.deepEqual([u.tx.amount, u.tx.currency, u.tx.accountId, u.tx.category], [1500, 'USD', 'bbva-tc', 'suscripciones']);
+  assert.ok(u.tx.fxRate);
+});
+
+test('medio de pago dicho en voz', () => {
+  assert.equal(one('| taxi 8 soles en efectivo').tx.accountId, 'cash-pen');
+  assert.equal(one('| 30 soles recarga con tarjeta Interbank').tx.accountId, 'ibk-tc');
+  assert.equal(one('| 30 soles recarga con tarjeta Interbank').tx.category, 'telefonia');
+});
+
+test('sin monto no inventa nada', () => {
+  const r = one('| compré un pan');
+  assert.equal(r.ok, false);
+});
+
+test('líneas pegadas, título de la nota y duplicados', () => {
+  const s = defaultState();
+  const text = 'Gastos CAPITAL\n17 dic 2026, 9:00 | 5 soles desayuno17 dic 2026, 13:00 | 20 soles almuerzo\n17/12/2026 20:00 | cena 30';
+  const rs = parseSiriList(text, s, T);
+  assert.deepEqual(rs.map((r) => r.tx.amount), [500, 2000, 3000]);
+  for (const r of rs) assert.deepEqual(validateTx({ ...r.tx, id: 'x' }, s), []);
+  s.transactions.push({ ...rs[0].tx, id: 'a' });
+  const again = parseSiriList(text, s, T);
+  assert.deepEqual(again.map((r) => r.dup), [true, false, false]);
+});

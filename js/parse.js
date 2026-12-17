@@ -50,7 +50,7 @@ function findMerchant(text) {
 }
 const clean = (s) => s.replace(/\s+/g, ' ').replace(/[*]+/g, '').trim().replace(/[.,;:]$/, '');
 
-function findDate(text, today) {
+export function findDate(text, today) {
   let m = text.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
   if (m) {
     const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
@@ -84,7 +84,7 @@ export function guessCategory(merchant, text = '') {
 }
 
 /** Cuenta o tarjeta mencionada en el texto. */
-function findAccount(text, state) {
+export function findAccount(text, state) {
   const t = text.toLowerCase();
   const isCredit = /cr[eé]dito|tarjeta de cr|visa signature|mastercard|cmr/.test(t);
   const isDebit = /d[eé]bito|cuenta de ahorro|cuenta sueldo/.test(t);

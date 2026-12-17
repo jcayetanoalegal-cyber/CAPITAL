@@ -101,7 +101,7 @@ export function render(s, ctx) {
     <div><div class="small muted">Hoy puedes gastar en comidas y transporte</div>
       <div class="big2 num ${da.available < 0 ? 'neg' : 'pos'}" data-anim="da" data-v="${da.available}">${fmt(da.available)}</div>
       <div class="small muted">Presupuesto de hoy ${fmt(da.todayBudget)} ${da.carry >= 0 ? '+ margen' : '− exceso'} acumulado del mes ${fmt(Math.abs(da.carry))}${da.todaySpent ? ` · hoy llevas ${fmt(da.todaySpent)}` : ''}</div></div>
-    <div style="display:grid;gap:6px;flex:none"><button class="btn sm" data-quick>+ Gasto</button><button class="btn sm" data-quick-paste>Pegar correo</button></div>
+    <div style="display:grid;gap:6px;flex:none"><button class="btn sm" data-quick>+ Gasto</button><button class="btn sm" data-quick-paste>Pegar correo</button><button class="btn sm" data-go="siri">Gastos de Siri</button></div>
   </div>
 
   ${(() => { const n = setupNeeds(s, t); return n.total ? `<div class="card today-card" style="border:1.5px solid var(--brand)"><div><div style="font-weight:650">Completa tus datos (${n.total})</div><div class="small muted">${n.labels.join(' · ')}. Todo en una sola pantalla.</div></div><button class="btn primary sm" data-setup>Completar</button></div>` : ''; })()}
