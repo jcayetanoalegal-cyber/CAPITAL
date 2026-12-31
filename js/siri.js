@@ -22,6 +22,9 @@ function wordsToNumber(text) {
   });
 }
 
+/** "un sol" mal oído ("con sol", "um sol") -> "1 sol", solo si no se dijo ninguna otra cifra. */
+const fixOneSol = (t) => (/[0-9]/.test(t) ? t : t.replace(/(?<!\p{L})(?:con|um|hun|ún)\s+sol(?!\p{L})/iu, '1 sol'));
+
 const PEN_WORD = /(?:sol(?:es)?|lucas?|nuevos soles|pen)\b/i;
 const USD_WORD = /(?:d[oó]lar(?:es)?|usd|us\$)/i;
 
@@ -116,7 +119,7 @@ export function parseSiriList(text, state, today) {
     const key = lineKey(line);
     const bar = line.indexOf('|');
     const datePart = bar >= 0 ? line.slice(0, bar) : '';
-    const spoken = wordsToNumber(fixBankNames((bar >= 0 ? line.slice(bar + 1) : line).trim()));
+    const spoken = fixOneSol(wordsToNumber(fixBankNames((bar >= 0 ? line.slice(bar + 1) : line).trim())));
     const date = datePart ? findDate(datePart, today) : today;
     const amt = findSpokenAmount(spoken);
     if (!amt || !amt.amount) { out.push({ key, line, ok: false, dup: done.has(key), error: 'No entendí el monto' }); continue; }

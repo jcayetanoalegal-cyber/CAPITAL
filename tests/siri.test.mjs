@@ -84,3 +84,9 @@ test('Plin llega a los datos que ya existen, una sola vez', async () => {
   migrate(s); assert.equal(s.settings.paymentMethods.length, 2);
   s.settings.paymentMethods.pop(); migrate(s); assert.equal(s.settings.paymentMethods.length, 1);
 });
+
+test('"un sol" mal oído se registra; una frase sin monto claro queda por revisar', () => {
+  for (const t of ['un sol en comidas', 'comidas un sol', 'Comidas con sol', 'comidas um sol']) { const r = one('| ' + t); assert.deepEqual([r.tx?.amount, r.tx?.category], [100, 'comidas'], t); }
+  assert.equal(one('| 20 soles almuerzo con sol').tx.amount, 2000);
+  for (const t of ['Camila sol', 'girasol', 'almuerzo con Sole']) assert.equal(one('| ' + t).ok, false, t);
+});

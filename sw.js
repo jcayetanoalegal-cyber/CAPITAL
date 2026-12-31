@@ -1,5 +1,5 @@
 // Service worker: guarda la app para usarla sin conexión. Los datos viven en IndexedDB, no aquí.
-const VERSION = 'capital-v1.13.0';
+const VERSION = 'capital-v1.13.1';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/money.js', './js/dates.js', './js/seed.js', './js/ledger.js', './js/calendar.js', './js/budget.js', './js/store.js', './js/ui.js', './js/export.js', './js/parse.js', './js/financing.js', './js/projects.js', './js/scenarios.js', './js/update2027.js', './js/views/plan2027.js', './js/views/txlist.js', './js/views/setup.js', './js/siri.js', './js/cloud.js', './js/buttons.js', './js/caticons.js', './js/views/quickpanel.js', './js/views/rows.js', './js/panorama.js', './js/views/panorama.js', './js/views/monthcard.js', './js/views/buttonsguide.js', './js/views/siri.js',
