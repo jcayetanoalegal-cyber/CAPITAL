@@ -56,10 +56,9 @@ function currentView() {
 function shell() {
   document.body.innerHTML = `
     <main class="app" id="view" tabindex="-1"></main>
-    <button class="fab" id="fab" aria-label="Registrar movimiento">${ICONS.plus}</button>
-    <nav class="tabbar" aria-label="Secciones"><div class="inner">
+    <nav class="tabbar" aria-label="Secciones"><div class="brandmark rail-only">CAPITAL</div><div class="inner">
       ${Object.entries(VIEWS).map(([k, v]) => `<button class="tab" data-tab="${k}" aria-label="${v.label}">${ICONS[v.icon]}<span>${v.label}</span></button>`).join('')}
-    </div></nav>`;
+    </div><button class="fab" id="fab" aria-label="Registrar movimiento">${ICONS.plus}<span class="rail-only">Registrar</span></button></nav>`;
   $('.tabbar').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) { location.hash = '#/' + b.dataset.tab; window.scrollTo(0, 0); }
@@ -92,7 +91,7 @@ export function applyTheme(theme) {
   const root = document.documentElement;
   if (theme === 'light' || theme === 'dark') root.dataset.theme = theme; else delete root.dataset.theme;
   const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#FBF7EF');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1215' : '#F5F3EB');
 }
 
 /** Atajos de Apple / enlaces: #/add?type=expense&amount=12.50&category=comidas&account=bcp-pen&desc=Almuerzo */

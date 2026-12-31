@@ -4,26 +4,27 @@ import * as store from '../store.js';
 import { moneySplit, monthUse, savings, goals, nextGoal, suggestedGoal, goalFor, savingsGoal } from '../panorama.js';
 import { fmt, toCents, centsToInput } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addDays, weekday } from '../dates.js';
-import { catIcon } from '../caticons.js';
+import { catInSvg, catTone } from '../icons.js';
 import { esc, toast, openSheet, closeSheet, download, ICONS } from '../ui.js';
 
 const W = 440;
 const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', Roboto, system-ui, sans-serif";
 const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+// Colores en hexadecimal (y no variables CSS) porque estas páginas se exportan como imagen. Misma paleta que css/tokens.css.
 const PAL = {
   light: {
-    money: { bg: '#0F3D2E', ink: '#FFFFFF', sub: '#C4DACF', track: '#FFFFFF24' },
-    month: { bg: '#FBE1DC', ink: '#3B1511', sub: '#7D443D', track: '#B5443A26', main: '#D9695C', over: '#C1121F' },
-    cats: { bg: '#FBF7EF', ink: '#0B0B0F', sub: '#5B5B66', track: '#0B0B0F14', over: '#C1121F' },
-    save: { bg: '#DDEEF8', ink: '#0C2A3C', sub: '#3F6277', track: '#22678F24', rings: ['#22678F', '#4C9CC9', '#2E9A63'], over: '#C1121F' },
-    goals: { bg: '#17425E', ink: '#FFFFFF', sub: '#BFDDEF', track: '#FFFFFF26', main: '#93C6E3' },
+    money: { bg: '#103D30', ink: '#F5F3EB', sub: '#BCCFC5', track: '#F5F3EB24' },
+    month: { bg: '#F5F3EB', ink: '#171C21', sub: '#5A6268', track: '#171C2117', main: '#1B5A47', over: '#A3211B' },
+    cats: { bg: '#FFFFFF', ink: '#171C21', sub: '#5A6268', track: '#171C2114', over: '#A3211B' },
+    save: { bg: '#F5F3EB', ink: '#171C21', sub: '#5A6268', track: '#171C2117', rings: ['#103D30', '#B2955F', '#4F9C82'], over: '#A3211B' },
+    goals: { bg: '#171C21', ink: '#F5F3EB', sub: '#B1B8BD', track: '#F5F3EB24', main: '#C5AB7C' },
   },
   dark: {
-    money: { bg: '#0B2C21', ink: '#FFFFFF', sub: '#B5CFC2', track: '#FFFFFF24' },
-    month: { bg: '#2A1613', ink: '#FFEDE9', sub: '#D9A9A1', track: '#FFFFFF1F', main: '#E58A7C', over: '#FF6B5E' },
-    cats: { bg: '#121214', ink: '#F5F5F7', sub: '#A1A1AA', track: '#FFFFFF1F', over: '#FF6B5E' },
-    save: { bg: '#10212D', ink: '#EAF6FD', sub: '#9FC0D3', track: '#FFFFFF1F', rings: ['#5FAEDB', '#93CCEE', '#6CCB96'], over: '#FF6B5E' },
-    goals: { bg: '#0F2D41', ink: '#FFFFFF', sub: '#AFCFE2', track: '#FFFFFF26', main: '#93C6E3' },
+    money: { bg: '#0D2B22', ink: '#F5F3EB', sub: '#B3C8BE', track: '#F5F3EB24' },
+    month: { bg: '#0E1215', ink: '#F0EEE6', sub: '#A3ABB0', track: '#F5F3EB1F', main: '#72B49C', over: '#FF8D7E' },
+    cats: { bg: '#171C21', ink: '#F0EEE6', sub: '#A3ABB0', track: '#F5F3EB1F', over: '#FF8D7E' },
+    save: { bg: '#0E1215', ink: '#F0EEE6', sub: '#A3ABB0', track: '#F5F3EB1F', rings: ['#3E8A70', '#C5AB7C', '#8CCBB4'], over: '#FF8D7E' },
+    goals: { bg: '#171C21', ink: '#F5F3EB', sub: '#B1B8BD', track: '#F5F3EB24', main: '#C5AB7C' },
   },
 };
 
@@ -49,7 +50,7 @@ const head = (y, title, sub, c) => T(24, y + 24, title, { size: 32, w: 700, fill
 // Cada una recibe la zona útil: y0 (bajo los controles) e y1 (sobre los botones).
 const PAGES = [
   { id: 'money', label: 'Cuánto tengo', draw(s, t, c, y0, y1) {
-    const m = moneySplit(s, t), p = m.p, seg = { free: '#8FE3B4', due: '#F2BC84', reserved: '#93C6E3' };
+    const m = moneySplit(s, t), p = m.p, seg = { free: '#72B49C', due: '#8FB3C9', reserved: '#C5AB7C' };
     const rowsY = y1 - 5 * 32, top = y0 + 72, r = Math.min(128, (rowsY - 24 - top) / 2 - 16), cy = (top + rowsY - 16) / 2;
     const f = (v) => (m.liq ? v / m.liq : 0);
     const freePct = Math.round(f(m.free) * 100);
@@ -57,7 +58,7 @@ const PAGES = [
       + track(220, cy, r, 24, c.track)
       + arc(220, cy, r, 24, seg.free, f(m.free), 0, 'butt') + arc(220, cy, r, 24, seg.due, f(m.due), f(m.free), 'butt') + arc(220, cy, r, 24, seg.reserved, f(m.reserved), f(m.free) + f(m.due), 'butt')
       + T(220, cy + 4, fmt(p.liquidity, 'PEN', { compact: true }), { size: 48, w: 700, fill: c.ink, a: 'middle', max: 2 * r - 48 })
-      + T(220, cy + 36, m.short ? `Te faltan ${fmt(m.short, 'PEN', { compact: true })}` : `${freePct}% está libre`, { w: 600, fill: m.short ? '#FFB4A8' : seg.free, a: 'middle' })
+      + T(220, cy + 36, m.short ? `Te faltan ${fmt(m.short, 'PEN', { compact: true })}` : `${freePct}% está libre`, { w: 600, fill: m.short ? '#F2A79B' : seg.free, a: 'middle' })
       + legendRow(rowsY + 24, seg.free, 'Libre para usar', fmt(m.free), c)
       + legendRow(rowsY + 56, seg.due, 'Para pagos pendientes', fmt(p.obligationsDue), c)
       + legendRow(rowsY + 88, seg.reserved, 'Reservado en fondos', fmt(p.reserved), c)
@@ -82,11 +83,11 @@ const PAGES = [
     const h = Math.min(96, (y1 - top) / n);
     if (!rows.length) return head(y0, 'En qué se va', 'Aún no registras gastos este mes', c);
     return head(y0, 'En qué se va', `${m.categories.length > n ? `Tus ${n} gastos más grandes del mes` : 'Tus gastos del mes'}`, c) + rows.map((x, i) => {
-      const cat = s.categories.find((k) => k.id === x.category) || { id: x.category, name: x.category, color: '#94A3B8' }, y = top + i * h, over = x.budget > 0 && x.spent > x.budget;
+      const cat = s.categories.find((k) => k.id === x.category) || { id: x.category, name: x.category }, y = top + i * h, over = x.budget > 0 && x.spent > x.budget;
       const share = m.spent ? Math.round((x.spent / m.spent) * 100) : 0;
       const note = over ? `Te pasaste ${fmt(x.spent - x.budget)}` : x.budget > 0 ? `${Math.round((x.spent / x.budget) * 100)}% de ${fmt(x.budget, 'PEN', { compact: true })}` : 'Sin presupuesto';
-      return T(24, y + 30, catIcon(cat), { size: 24, fill: c.ink }) + T(64, y + 20, clip(cat.name, 24), { w: 600, fill: c.ink }) + T(416, y + 20, fmt(x.spent), { w: 700, fill: c.ink, a: 'end' })
-        + hbar(64, y + 28, 352, 12, over ? c.over : cat.color, c.track, x.budget > 0 ? x.spent / x.budget : x.spent / max)
+      return catInSvg(cat, 22, y + 8, 28, c.ink) + T(64, y + 20, clip(cat.name, 24), { w: 600, fill: c.ink }) + T(416, y + 20, fmt(x.spent), { w: 700, fill: c.ink, a: 'end' })
+        + hbar(64, y + 28, 352, 12, over ? c.over : catTone(cat), c.track, x.budget > 0 ? x.spent / x.budget : x.spent / max)
         + (over ? warnIcon(64, y + 45, c.over) : '') + T(over ? 84 : 64, y + 58, note, { size: 14, w: over ? 600 : 400, fill: over ? c.over : c.sub }) + T(416, y + 58, `${share}% del total`, { size: 14, fill: c.sub, a: 'end' });
     }).join('');
   } },

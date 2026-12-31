@@ -2,8 +2,9 @@
 import { fmt } from '../money.js';
 import { fmtDate, diffDays } from '../dates.js';
 import { esc } from '../ui.js';
+import { entityAvatar } from '../icons.js';
 
-export const alertRow = (a) => `<div class="row alert"><span class="sig ${a.level}"></span><div class="main small-text">${a.html}</div></div>`;
+export const alertRow = (a) => `<div class="row alert ${a.level}"><span class="sig ${a.level}"></span><div class="main small-text">${a.html}</div></div>`;
 
 /** Texto y urgencia de un vencimiento: rojo solo si está vencido o vence en 7 días o menos. */
 export function dueLabel(dueDate, today) {
@@ -18,6 +19,6 @@ export function dueLabel(dueDate, today) {
 export function dueRow(o, today, attr) {
   const d = dueLabel(o.dueDate, today);
   const title = o.title.split(' · ')[0].replace('Pago exigible ', '');
-  return `<button class="row" ${attr}="${esc(o.id)}"><span class="avatar due-ic">💳</span><div class="main"><div class="title">${esc(title)}</div><div class="meta ${d.level === 'crit' ? 'neg strong' : d.level === 'warn' ? 'warn' : ''}">${d.text}</div></div>
+  return `<button class="row" ${attr}="${esc(o.id)}">${entityAvatar({ institution: title, type: 'credit' })}<div class="main"><div class="title">${esc(title)}</div><div class="meta ${d.level === 'crit' ? 'neg strong' : d.level === 'warn' ? 'warn' : ''}">${d.text}</div></div>
     <div class="end"><div class="amount due">${fmt(o.pending.PEN)}</div>${o.pending.USD ? `<div class="amount due">${fmt(o.pending.USD, 'USD')}</div>` : ''}</div></button>`;
 }

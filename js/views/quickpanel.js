@@ -5,7 +5,7 @@ import { today } from '../dates.js';
 import { cityOn } from '../calendar.js';
 import { openSheet, closeSheet, esc, toast, toastUndo } from '../ui.js';
 import { payOptions, catOptions } from './quickadd.js';
-import { catIcon } from '../caticons.js';
+import { catIcon, catTone } from '../icons.js';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 const VISIBLE = 7;
@@ -65,8 +65,8 @@ export function openQuickPanel(ctx, type = 'expense') {
       <div class="chips qp-pay" aria-label="${st.type === 'income' ? 'Abonado en' : 'Pagado con'}">${list.map((p) => `<button type="button" class="chip ${p.key === st.payKey ? 'on' : ''}" aria-pressed="${p.key === st.payKey}" data-pay="${esc(p.key)}">${esc(p.label)}</button>`).join('')}</div>
       <div class="qp-hint">${st.amount ? 'Toca la categoría y queda registrado' : 'Escribe el monto'}</div>
       <div class="qp-cats ${st.all ? 'all' : ''}">
-        ${shown.map((c) => `<button type="button" class="qp-cat" data-cat="${esc(c.id)}" style="--c:${esc(c.color)}"><span class="ic">${catIcon(c)}</span><span class="nm">${esc(c.name)}</span></button>`).join('')}
-        ${more ? `<button type="button" class="qp-cat" data-all style="--c:var(--text-3)"><span class="ic">${st.all ? '⌨️' : '•••'}</span><span class="nm">${st.all ? 'Teclado' : 'Más'}</span></button>` : ''}
+        ${shown.map((c) => `<button type="button" class="qp-cat" data-cat="${esc(c.id)}" style="--c:${esc(catTone(c))}"><span class="ic">${catIcon(c)}</span><span class="nm">${esc(c.name)}</span></button>`).join('')}
+        ${more ? `<button type="button" class="qp-cat" data-all style="--c:#89939A"><span class="ic">${st.all ? '123' : '•••'}</span><span class="nm">${st.all ? 'Teclado' : 'Más'}</span></button>` : ''}
       </div>
       ${st.all ? '' : `<div class="qp-keys">${KEYS.map((k) => `<button type="button" data-k="${k}" aria-label="${k === 'del' ? 'Borrar' : k === '.' ? 'Punto decimal' : k}">${k === 'del' ? '⌫' : k}</button>`).join('')}</div>`}
       <button type="button" class="link qp-full" data-full>Más detalles: fecha, nota, transferencia…</button>`;

@@ -10,7 +10,8 @@ Los datos se guardan **solo en el dispositivo** (IndexedDB, con copia en localSt
 index.html              Página de la app (PWA)
 manifest.webmanifest    Instalación en pantalla de inicio
 sw.js                   Service worker: funcionamiento sin conexión
-css/styles.css          Estilos (modo claro y oscuro)
+css/tokens.css          Identidad visual: colores, tamaños, radios y sombras (claro y oscuro)
+css/styles.css          Componentes; solo usa las variables de tokens.css
 icons/                  Iconos (iPhone y Android/Windows)
 js/money.js             Aritmética exacta en céntimos y tipos de cambio x1e6 (BigInt)
 js/dates.js             Fechas ISO en America/Lima

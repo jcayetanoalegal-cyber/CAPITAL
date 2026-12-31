@@ -3,7 +3,7 @@ import { budgetReport } from '../budget.js';
 import { fmt } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addMonths } from '../dates.js';
 import { esc, bar } from '../ui.js';
-import { catIcon } from '../caticons.js';
+import { catIcon, catTone } from '../icons.js';
 
 const TOP = 4;
 const ui = { offset: 0, all: false };
@@ -33,11 +33,11 @@ export function monthCard(s, today) {
   </div>
   <div class="mm-bars">
     ${shown.map((c) => {
-      const cat = s.categories.find((x) => x.id === c.category) || { id: c.category, name: c.category, color: '#94A3B8' };
+      const cat = s.categories.find((x) => x.id === c.category) || { id: c.category, name: c.category };
       const over = c.budget > 0 && c.spent > c.budget;
       const pct = c.budget > 0 ? Math.min(100, (c.spent / c.budget) * 100) : (c.spent / maxSpent) * 100;
       const note = c.budget > 0 ? (over ? `Te pasaste ${fmt(c.spent - c.budget)}` : `Quedan ${fmt(c.budget - c.spent)}`) : 'Sin presupuesto';
-      return `<button class="mm-bar ${c.spent ? '' : 'empty'}" data-mm-cat="${esc(c.category)}" data-month="${from}" style="--c:${esc(cat.color)};--p:${pct.toFixed(1)}%">
+      return `<button class="mm-bar ${c.spent ? '' : 'empty'}" data-mm-cat="${esc(c.category)}" data-month="${from}" style="--c:${esc(catTone(cat))};--p:${pct.toFixed(1)}%">
         <span class="ic">${catIcon(cat)}</span><span class="tx"><b>${esc(cat.name)}</b><small class="${over ? 'over' : ''}">${note}</small></span><span class="num am">${fmt(c.spent)}</span></button>`;
     }).join('')}
     ${rows.length > TOP ? `<button class="link" data-mm-all>${ui.all ? 'Ver menos' : `Ver todas (${rows.length})`}</button>` : ''}

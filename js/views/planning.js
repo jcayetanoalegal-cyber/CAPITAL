@@ -9,13 +9,13 @@ import { cities } from '../seed.js';
 import { esc, bar, openSheet, closeSheet, toast, formData, confirmSheet, download, $ } from '../ui.js';
 import { alerts } from './home.js';
 import { alertRow, dueLabel } from './rows.js';
-import { catIcon } from '../caticons.js';
+import { catAvatar, entityAvatar, glyph } from '../icons.js';
 import * as p27 from './plan2027.js';
 
 const SUBS = [['presupuesto', 'Presupuesto'], ['calendario', 'Calendario'], ['obligaciones', 'Obligaciones'], ['fondos', 'Fondos'], ['viajes', 'Viajes'], ['escenarios', 'Escenarios']];
 let month = null;
 const catName = (s, id) => s.categories.find((c) => c.id === id)?.name || id;
-const catColor = (s, id) => s.categories.find((c) => c.id === id)?.color || '#94A3B8';
+const SUB_ICON = { presupuesto: 'budget', calendario: 'calendar', obligaciones: 'bill', fondos: 'fund', viajes: 'trip', escenarios: 'scenario' };
 
 export function render(s, ctx) {
   month ||= monthStart(ctx.today);
@@ -23,7 +23,7 @@ export function render(s, ctx) {
   const body = { presupuesto: budget, calendario: calendar, obligaciones, fondos: funds, viajes: p27.trips, escenarios: p27.scenarios }[sub](s, ctx);
   return `
   <div class="topbar"><h1>Planificación</h1></div>
-  <div class="seg seg3" style="margin-bottom:16px">${SUBS.map(([k, l]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="mods" role="group" aria-label="Módulos">${SUBS.map(([k, l]) => `<button data-sub="${k}" aria-pressed="${sub === k}" class="${sub === k ? 'on' : ''}">${glyph(SUB_ICON[k])}<span>${l}</span></button>`).join('')}</div>
   ${sub === 'presupuesto' || sub === 'calendario' ? monthNav() : ''}
   ${body}`;
 }
@@ -52,7 +52,7 @@ function budget(s, ctx) {
   <div class="list">
   ${r.categories.filter((c) => c.budget || c.spent).map((c) => `
     <button class="row" data-cat="${c.category}" style="flex-wrap:wrap">
-      <span class="avatar cat" style="--c:${catColor(s, c.category)}">${catIcon(s.categories.find((x) => x.id === c.category))}</span>
+      ${catAvatar(s.categories.find((x) => x.id === c.category) || { id: c.category, name: c.category })}
       <div class="main"><div class="title">${esc(catName(s, c.category))}</div>
         <div class="meta">Gastaste ${fmt(c.spent)} de ${fmt(c.budget)}</div>${c.budgetToDate && asOf < to && c.toDateBalance < 0 && c.remaining >= 0 ? `<div class="meta warn">Vas ${fmt(-c.toDateBalance)} por encima del ritmo</div>` : ''}
         ${bar(c.spent, c.budget)}</div>
@@ -146,18 +146,18 @@ function calendar(s, ctx) {
   <div class="card">
     <div class="cal">${['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map((d) => `<div class="dow">${d}</div>`).join('')}
       ${Array.from({ length: lead }, () => '<div class="d out"></div>').join('')}
-      ${days.map((d) => { const c = cityOn(s, d); const e = byDay[d] || []; return `<button class="d ${c.city === s.settings.homeCity ? 'home' : c.city === s.settings.visitCity ? 'visit' : ''} ${c.source === 'assumed' ? 'assumed' : ''} ${d === ctx.today ? 'today' : ''}" data-day="${d}" aria-label="${fmtDate(d, 'day')}, ${esc(c.city)}${e.length ? ', ' + e.length + ' evento(s)' : ''}">${Number(d.slice(8))}<span class="dots">${e.slice(0, 3).map((x) => `<i style="background:${dotColor(x.type)}"></i>`).join('')}</span></button>`; }).join('')}
+      ${days.map((d) => { const c = cityOn(s, d); const e = byDay[d] || []; return `<button class="d ${c.city === s.settings.homeCity ? 'home' : c.city === s.settings.visitCity ? 'visit' : ''} ${c.source === 'assumed' ? 'assumed' : ''} ${d === ctx.today ? 'today' : ''}" data-day="${d}" aria-label="${fmtDate(d, 'day')}, ${esc(c.city)}${e.length ? ', ' + e.length + ' evento(s)' : ''}">${Number(d.slice(8))}<span class="dots">${e.slice(0, 3).map((x) => `<i class="k-${esc(x.type)}" style="background:${dotColor(x.type)}"></i>`).join('')}</span></button>`; }).join('')}
     </div>
-    <div class="legend"><span><i style="background:var(--surface);outline:1px solid var(--line)"></i>${esc(s.settings.workCity)}</span><span><i style="background:color-mix(in srgb,#8B5CF6 30%,var(--surface))"></i>${esc(s.settings.homeCity)}</span><span><i style="background:color-mix(in srgb,#F97316 35%,var(--surface))"></i>${esc(s.settings.visitCity)}</span><span><i style="background:var(--neg);border-radius:50%"></i>Vencimiento</span><span><i style="background:var(--pos);border-radius:50%"></i>Abono</span></div>
+    <div class="legend"><span><i style="background:var(--surface-2)"></i>${esc(s.settings.workCity)}</span><span><i style="background:var(--cal-home)"></i>${esc(s.settings.homeCity)}</span><span><i style="background:var(--cal-visit)"></i>${esc(s.settings.visitCity)}</span><span><i class="k-due" style="background:var(--exp-fill)"></i>Vencimiento</span><span><i class="k-payday" style="background:var(--pos)"></i>Abono</span></div>
   </div>
   <div class="section-title">Eventos del mes <span><button class="link" data-ics>Exportar</button> <button class="link" data-new-ev>+ Evento</button></span></div>
-  <div class="list">${evs.length ? evs.map((e) => `<button class="row" ${e.stored ? `data-ev="${e.id}"` : `data-day="${e.date}"`}><span class="avatar cat" style="--c:${dotColor(e.type)}">${esc((eventLabel(e.type, s.settings) || '?').slice(0, 1))}</span><div class="main"><div class="title">${esc(e.title || eventLabel(e.type, s.settings))}</div><div class="meta">${fmtDate(e.date, 'day')}${e.endDate && e.endDate !== e.date ? ' → ' + fmtDate(e.endDate, 'day') : ''} · ${esc(eventLabel(e.type, s.settings))}${e.generated ? ' · automático' : ''}${(e.type === 'rest' || e.type === 'lima') ? (s.flights[e.date] || e.flightsBought ? ' · pasajes comprados' : ' · pasajes pendientes') : ''}</div></div>${e.amount ? `<div class="end amount">${fmt(e.amount, e.currency || 'PEN')}</div>` : ''}</button>`).join('') : '<div class="empty">Sin eventos este mes.</div>'}</div>
+  <div class="list">${evs.length ? evs.map((e) => `<button class="row" ${e.stored ? `data-ev="${e.id}"` : `data-day="${e.date}"`}><span class="datebox" style="--c:${dotColor(e.type)}" aria-hidden="true"><b>${Number(e.date.slice(8))}</b><small>${DOW_NAMES[weekday(e.date)].slice(0, 3).toLowerCase()}</small></span><div class="main"><div class="title">${esc(e.title || eventLabel(e.type, s.settings))}</div><div class="meta">${fmtDate(e.date, 'day')}${e.endDate && e.endDate !== e.date ? ' → ' + fmtDate(e.endDate, 'day') : ''} · ${esc(eventLabel(e.type, s.settings))}${e.generated ? ' · automático' : ''}${(e.type === 'rest' || e.type === 'lima') ? (s.flights[e.date] || e.flightsBought ? ' · pasajes comprados' : ' · pasajes pendientes') : ''}</div></div>${e.amount ? `<div class="end amount">${fmt(e.amount, e.currency || 'PEN')}</div>` : ''}</button>`).join('') : '<div class="empty">Sin eventos este mes.</div>'}</div>
   <div class="section-title">Evaluador de pasajes a ${esc(s.settings.homeCity)}</div>
   <div class="card"><div class="fields2"><input class="input" data-fprice inputmode="decimal" placeholder="Precio ida y vuelta S/"><div data-fout class="small" style="align-self:center">Umbrales editables en Más › Parámetros.</div></div></div>
   <details class="explain"><summary>Llevar los eventos al Calendario de Apple</summary><p>El archivo .ics se importa en Calendario de Apple con recordatorio 2 días antes de abonos, vencimientos y suscripciones. Las alertas dentro de CAPITAL solo se ven al abrir la app.</p></details>`;
 }
 function dotColor(t) {
-  return { due: 'var(--neg)', payday: 'var(--pos)', cusco: '#F97316', lima: '#8B5CF6', rest: '#8B5CF6', haircut: '#14B8A6', subscription: '#EC4899', usd: '#0EA5E9', fund: '#16A34A', extra: '#B26A00' }[t] || '#94A3B8';
+  return { due: 'var(--exp-fill)', payday: 'var(--pos)', cusco: 'var(--save-fill)', lima: 'var(--jade)', rest: 'var(--jade)', haircut: 'var(--trip-fill)', subscription: 'var(--trip-fill)', usd: 'var(--due-fill)', fund: 'var(--save-fill)', extra: 'var(--warn-fill)' }[t] || 'var(--text-3)';
 }
 
 function daySheet(s, ctx, day) {
@@ -268,7 +268,7 @@ function obligaciones(s, ctx) {
   <div class="section-title">Pagos <button class="link" data-new-ob>+ Obligación</button></div>
   <div class="list">${list.map((o) => { const st = obligationStatus(s, o); const acc = s.accounts.find((a) => a.id === o.accountId); return `
     <button class="row" data-ob="${o.id}">
-      <div class="main"><div class="title">${esc(o.title)}</div><div class="meta">${st.done ? esc(acc?.name || '') : (() => { const d = dueLabel(o.dueDate, ctx.today); return `<span class="${d.level === 'crit' ? 'neg strong' : d.level === 'warn' ? 'warn' : ''}">${d.text}</span>`; })()}${o.minimum?.PEN != null ? ' · mínimo ' + fmt(o.minimum.PEN) : ''}</div></div>
+      ${entityAvatar(acc || { name: o.title, type: 'credit' })}<div class="main"><div class="title">${esc(o.title)}</div><div class="meta">${st.done ? esc(acc?.name || '') : (() => { const d = dueLabel(o.dueDate, ctx.today); return `<span class="${d.level === 'crit' ? 'neg strong' : d.level === 'warn' ? 'warn' : ''}">${d.text}</span>`; })()}${o.minimum?.PEN != null ? ' · mínimo ' + fmt(o.minimum.PEN) : ''}</div></div>
       <div class="end">${st.done ? '<span class="badge ok">Pagada</span>' : `<div class="amount due">${fmt(st.pending.PEN)}</div>${st.pending.USD ? `<div class="amount due">${fmt(st.pending.USD, 'USD')}</div>` : ''}`}</div>
     </button>`; }).join('') || '<div class="empty">Sin obligaciones.</div>'}</div>
   ${al.length ? `<div class="section-title">Otros avisos</div><div class="list">${al.map(alertRow).join('')}</div>` : ''}

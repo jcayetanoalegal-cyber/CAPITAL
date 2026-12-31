@@ -1,4 +1,5 @@
 // Registro rápido de movimientos (gasto, ingreso, transferencia, cambio de moneda) y edición.
+import { catTone } from '../icons.js';
 import * as store from '../store.js';
 import { toCents, centsToInput, toRate, rateToString, effectiveRate, fmt } from '../money.js';
 import { today } from '../dates.js';
@@ -103,7 +104,7 @@ export function openQuickAdd(ctx, preset = {}) {
         <div class="seg" style="max-width:180px;margin:0 auto">${['PEN', 'USD'].map((c) => `<button type="button" data-cur="${c}" class="${st.currency === c ? 'on' : ''}" ${!multiCur && pay && pay.a.currency !== c ? 'disabled style="opacity:.35"' : ''}>${c === 'PEN' ? 'S/ PEN' : 'US$ USD'}</button>`).join('')}</div>
       </div>
       ${st.type === 'expense' || st.type === 'income' ? `
-        <div class="field"><span>Categoría</span><div class="chips">${cats.map((c) => `<button type="button" class="chip ${st.category === c.id ? 'on' : ''}" data-cat="${c.id}"><span class="sw" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}</div></div>` : ''}
+        <div class="field"><span>Categoría</span><div class="chips">${cats.map((c) => `<button type="button" class="chip ${st.category === c.id ? 'on' : ''}" data-cat="${c.id}"><span class="sw" style="background:${esc(catTone(c))}"></span>${esc(c.name)}</button>`).join('')}</div></div>` : ''}
       <div class="field"><span>${st.type === 'expense' ? 'Pagado con' : st.type === 'income' ? 'Abonado en' : 'Desde'}</span><div class="chips">${pays.map((p) => `<button type="button" class="chip ${st.payKey === p.key ? 'on' : ''}" data-pay="${esc(p.key)}">${esc(p.label)}</button>`).join('')}</div></div>
       ${st.type === 'transfer' || st.type === 'exchange' ? `
         <label class="field"><span>Hacia</span><select class="input" name="toAccountId"><option value="">Selecciona…</option>${toOptions.map((a) => `<option value="${a.id}" ${st.toAccountId === a.id ? 'selected' : ''}>${esc(a.name)}${a.type === 'credit' ? ' (pago de tarjeta)' : ''}</option>`).join('')}</select></label>` : ''}

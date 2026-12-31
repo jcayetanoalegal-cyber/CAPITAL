@@ -7,9 +7,12 @@ import { fmt, toCents, centsToInput, toRate, rateToString } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addMonths } from '../dates.js';
 import { movementsCSV, reportCSV } from '../export.js';
 import { esc, openSheet, closeSheet, toast, formData, confirmSheet, download, hbars, $ } from '../ui.js';
-import { catIcon } from '../caticons.js';
+import { catAvatar, catTone, glyph } from '../icons.js';
 import { cycleSheet } from './planning.js';
 import { applyTheme, hashPin } from '../app.js';
+
+const ROW_ICON = { reports: 'chart', setup: 'edit', backup: 'shield', settings: 'sliders', cycle: 'cycle', methods: 'wallet', categories: 'tag', restore: 'restore', csv: 'export', ics: 'calendar', pin: 'lock', wipe: 'trash', install: 'phone', shortcuts: 'bolt', roadmap: 'road' };
+const THEMES = [['light', 'Claro', 'sun'], ['dark', 'Oscuro', 'moon'], ['auto', 'Sistema', 'system']];
 
 let repMonth = null;
 let repMode = 'month';
@@ -17,7 +20,7 @@ let repMode = 'month';
 export function render(s, ctx) {
   repMonth ||= monthStart(ctx.today);
   const st = s.settings;
-  const row = (act, title, meta = '') => `<button class="row chev" data-act="${act}"><div class="main"><div class="title">${title}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></button>`;
+  const row = (act, title, meta = '') => `<button class="row chev" data-act="${act}"><span class="avatar menu ${act === 'wipe' ? 'danger' : ''}">${glyph(ROW_ICON[act])}</span><div class="main"><div class="title">${title}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></button>`;
   return `
   <div class="topbar"><h1>Más</h1></div>
   <div class="list big-rows">
@@ -25,13 +28,14 @@ export function render(s, ctx) {
     ${row('setup', 'Completar mis datos', 'Saldos, tarjetas y fechas de pago')}
     ${row('backup', 'Hacer copia de seguridad', s.lastBackupAt ? 'Última: ' + fmtDate(s.lastBackupAt.slice(0, 10)) : '<span class="warn">Aún no has hecho ninguna</span>')}
   </div>
+  <div class="section-title">Apariencia</div>
+  <div class="seg themes" role="group" aria-label="Apariencia">${THEMES.map(([k, l, i]) => `<button data-theme-pick="${k}" aria-pressed="${st.theme === k}" class="${st.theme === k ? 'on' : ''}">${glyph(i)}<span>${l}</span></button>`).join('')}</div>
   <div class="section-title">Configuración</div>
   <div class="list">
     ${row('settings', 'Parámetros financieros', `Ingreso ${fmt(st.monthlyIncome)} · abono día ${st.payDay} · T.C. ${rateToString(st.fx.valuation)}`)}
     ${row('cycle', `Régimen laboral ${st.regime.work}x${st.regime.rest}`, st.cycleStart ? `Inicio de ciclo ${fmtDate(st.cycleStart)}` : 'Inicio de ciclo pendiente')}
     ${row('methods', 'Medios de pago y proveedores', 'Yape, Plin, casas de cambio…')}
     ${row('categories', 'Categorías', `${s.categories.length} categorías`)}
-    ${row('appearance', 'Apariencia', { auto: 'Automática', light: 'Clara', dark: 'Oscura' }[st.theme])}
   </div>
   <div class="section-title">Copias y exportación</div>
   <div class="list">
@@ -75,7 +79,7 @@ function reportsSheet(s, ctx) {
         <div class="metric"><div class="label">Excedente presupuestario</div><div class="value num">${fmt(br.remaining)}</div><div class="hint">No equivale a ahorro</div></div>
       </div></div>
       <div class="section-title">Presupuesto vs ejecución</div>
-      <div class="card">${hbars(br.categories.filter((c) => c.budget || c.spent).map((c) => ({ label: cat(c.category)?.name || c.category, a: c.spent, b: c.budget, color: cat(c.category)?.color })))}</div>
+      <div class="card">${hbars(br.categories.filter((c) => c.budget || c.spent).map((c) => ({ label: cat(c.category)?.name || c.category, a: c.spent, b: c.budget, color: catTone(cat(c.category)) })))}</div>
       <div class="section-title">Gastos por ciudad</div>
       <div class="card">${Object.keys(r.byCity).length ? hbars(Object.entries(r.byCity).map(([k, v]) => ({ label: `${k}${days[k] ? ` (${days[k]} días)` : ''}`, a: v }))) : '<div class="empty">Sin gastos.</div>'}</div>
       <div class="section-title">Rubros</div>
@@ -185,7 +189,7 @@ function methodsSheet(s) {
 
 function categoriesSheet(s) {
   openSheet('Categorías', `
-    <div class="list">${s.categories.map((c) => `<div class="row"><span class="avatar cat" style="--c:${c.color}">${catIcon(c)}</span><div class="main"><div class="title">${esc(c.name)}</div><div class="meta">${c.kind === 'income' ? 'Ingreso' : 'Gasto'}</div></div></div>`).join('')}</div>
+    <div class="list">${s.categories.map((c) => `<div class="row">${catAvatar(c)}<div class="main"><div class="title">${esc(c.name)}</div><div class="meta">${c.kind === 'income' ? 'Ingreso' : 'Gasto'}</div></div></div>`).join('')}</div>
     <form id="cf"><div class="fields2"><input class="input" name="name" placeholder="Nueva categoría" required><select class="input" name="kind"><option value="expense">Gasto</option><option value="income">Ingreso</option></select></div><button class="btn block" style="margin-top:8px">Añadir categoría</button></form>`, {
     onMount(el) {
       $('#cf', el).addEventListener('submit', (e) => { e.preventDefault(); const d = formData(e.target); if (!d.name.trim()) return; store.commit((x) => x.categories.push({ id: store.uid('cat'), name: d.name.trim(), kind: d.kind, color: '#64748B' })); closeSheet(); toast('Categoría añadida'); });
@@ -193,13 +197,8 @@ function categoriesSheet(s) {
   });
 }
 
-function appearanceSheet(s) {
-  openSheet('Apariencia', `<div class="seg">${[['auto', 'Automática'], ['light', 'Clara'], ['dark', 'Oscura']].map(([k, l]) => `<button data-theme="${k}" class="${s.settings.theme === k ? 'on' : ''}">${l}</button>`).join('')}</div>`, {
-    onMount(el) {
-      el.addEventListener('click', (e) => { const b = e.target.closest('[data-theme]'); if (!b) return; store.commit((x) => { x.settings.theme = b.dataset.theme; }); applyTheme(b.dataset.theme); closeSheet(); });
-    },
-  });
-}
+/** Guarda y aplica la apariencia elegida (misma preferencia de siempre: settings.theme). */
+function pickTheme(theme) { store.commit((x) => { x.settings.theme = theme; }); applyTheme(theme); }
 
 // ---------------- Datos ----------------
 function restoreSheet() {
@@ -281,6 +280,8 @@ const ROADMAP = `<p><b>Fase 1 — implementado y verificado</b></p>
 
 export function bind(root, s, ctx) {
   root.addEventListener('click', async (e) => {
+    const pick = e.target.closest('[data-theme-pick]');
+    if (pick) { pickTheme(pick.dataset.themePick); return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
@@ -290,7 +291,6 @@ export function bind(root, s, ctx) {
     else if (act === 'cycle') cycleSheet(s);
     else if (act === 'methods') methodsSheet(s);
     else if (act === 'categories') categoriesSheet(s);
-    else if (act === 'appearance') appearanceSheet(s);
     else if (act === 'backup') {
       const json = store.exportJSON();
       download(`capital-respaldo-${ctx.today}.json`, json);

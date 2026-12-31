@@ -5,8 +5,11 @@ import { fmt, toCents, centsToInput, rateToString, toPen } from '../money.js';
 import { fmtDate, monthStart, monthEnd, addMonths, MONTH_NAMES } from '../dates.js';
 import { esc, bar, openSheet, closeSheet, toast, formData, confirmSheet, columns, $ } from '../ui.js';
 import { txRows, byRecent } from './txlist.js';
+import { entityAvatar } from '../icons.js';
+import { netWorthChart, bindNetWorth } from './networth.js';
 
-const GROUPS = [['bank', 'Cuentas bancarias'], ['cash', 'Efectivo'], ['credit', 'Tarjetas de crédito'], ['investment', 'Inversiones'], ['protected', 'Activos protegidos'], ['loan', 'Préstamos']];
+const GROUPS = [['bank', 'Cuentas bancarias'], ['cash', 'Efectivo'], ['investment', 'Inversiones'], ['protected', 'Activos protegidos'], ['credit', 'Tarjetas de crédito'], ['loan', 'Préstamos']];
+const LIABILITY = ['credit', 'loan'];
 
 export function render(s, ctx) {
   const p = position(s, ctx.today);
@@ -21,17 +24,20 @@ export function render(s, ctx) {
   const archived = s.accounts.filter((a) => a.archived);
   return `
   <div class="topbar"><h1>Patrimonio</h1><button class="btn sm" data-new-acc>+ Cuenta</button></div>
-  <section class="lead compact">
+  <section class="lead">
     <div class="lead-label">Patrimonio neto${p.complete ? '' : ' (parcial)'}</div>
     <div class="lead-num num">${fmt(p.netWorth)}</div>
+    ${netWorthChart(s, ctx.today)}
     <div class="lead-split"><div><span>Tienes</span><b class="num">${fmt(p.netWorth + p.debt)}</b></div><div><span>Debes</span><b class="num">${fmt(p.debt)}</b></div></div>
   </section>
   <p class="small muted under">En cuentas y efectivo ${fmt(p.liquidity)}${p.investments ? ` · inversiones ${fmt(p.investments)}` : ''}${p.protectedAssets ? ` · CTS ${fmt(p.protectedAssets)}` : ''} · en dólares ${fmt(p.byCurrency.USD, 'USD')} a ${rateToString(p.rate)} (editable en Más, no es cotización vigente).</p>
   ${p.pending.length ? `<div class="notice warn"><span class="dot"></span><div><b>Saldos pendientes:</b> toca cada cuenta marcada como "Pendiente" e introduce su saldo al ${fmtDate(s.settings.openingDate)}. No se asumen ceros.</div></div>` : ''}
-  ${GROUPS.map(([type, label]) => {
-    const list = accs.filter((a) => a.type === type);
-    if (!list.length) return '';
-    return `<div class="section-title">${label}${groupTotal(type, list, bal, s)}</div><div class="list">${list.map((a) => accountRow(s, a, bal)).join('')}</div>`;
+  ${[['asset', 'Lo que tienes', 'Activos', p.netWorth + p.debt], ['debt', 'Lo que debes', 'Pasivos', p.debt]].map(([side, label, tag, total]) => {
+    const groups = GROUPS.filter(([type]) => LIABILITY.includes(type) === (side === 'debt')).map(([type, name]) => {
+      const list = accs.filter((a) => a.type === type);
+      return list.length ? `<div class="section-title minor">${name}${groupTotal(type, list, bal, s)}</div><div class="list side-${side}">${list.map((a) => accountRow(s, a, bal)).join('')}</div>` : '';
+    }).join('');
+    return groups && `<div class="side-head ${side}"><div><small>${tag}</small><b>${label}</b></div><b class="num">${fmt(total)}</b></div>${groups}`;
   }).join('')}
   ${archived.length ? `<div class="section-title">Archivadas</div><div class="list">${archived.map((a) => accountRow(s, a, bal)).join('')}</div>` : ''}
   <div class="section-title">Ingresos y gastos · 6 meses</div>
@@ -59,14 +65,14 @@ function accountRow(s, a, bal) {
   if (a.type === 'credit') {
     const c = cardSummary(s, a, bal);
     return `<button class="row" data-acc="${a.id}" style="flex-wrap:wrap">
-      <span class="avatar cat" style="--c:#E58A4E">${esc(a.institution.slice(0, 1))}</span>
+      ${entityAvatar(a)}
       <div class="main"><div class="title">${esc(a.name)}</div><div class="meta">Disponible ${fmt(c.available)}${c.partial ? ' · <span class="warn">deuda parcial</span>' : ''}</div>${bar(c.used, a.limit)}</div>
       <div class="end"><div class="amount">${fmt(c.debtPEN)}</div>${c.debtUSD ? `<div class="amount">${fmt(c.debtUSD, 'USD')}</div>` : ''}</div></button>`;
   }
   const b = bal[a.id + ':' + a.currency];
   const method = (s.settings.paymentMethods || []).filter((m) => m.accountId === a.id).map((m) => m.name);
   return `<button class="row" data-acc="${a.id}">
-    <span class="avatar cat" style="--c:${a.type === 'cash' ? '#22A565' : a.type === 'loan' ? '#E58A4E' : a.type === 'investment' ? '#7C5CD0' : '#3B93C9'}">${esc(a.institution.slice(0, 1))}</span>
+    ${entityAvatar(a)}
     <div class="main"><div class="title">${esc(a.name)}</div><div class="meta">${a.currency}${method.length ? ' · ' + method.join(', ') : ''}${b.opening == null && b.movements ? ` · movimientos ${fmt(b.movements, a.currency)}` : ''}</div></div>
     <div class="end">${b.value == null ? '<span class="badge pend">Pendiente</span>' : `<div class="amount ${a.type !== 'loan' && b.value < 0 ? 'neg' : ''}">${fmt(a.type === 'loan' ? -b.value : b.value, a.currency)}</div>`}</div></button>`;
 }
@@ -179,6 +185,7 @@ function accountSheet(s, ctx, acc) {
 }
 
 export function bind(root, s, ctx) {
+  bindNetWorth(root);
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;

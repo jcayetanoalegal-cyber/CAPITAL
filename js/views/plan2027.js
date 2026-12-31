@@ -10,6 +10,7 @@ import { esc, bar, openSheet, closeSheet, toast, formData, $ } from '../ui.js';
 
 const mlabel = (m) => (m ? `${MONTH_NAMES[Number(m.slice(5, 7)) - 1].slice(0, 3)} ${m.slice(2, 4)}` : 'por definir');
 let scen = 'A';
+const SC_TONE = { A: 'var(--sc-a)', B: 'var(--sc-b)', C: 'var(--sc-c)', D: 'var(--sc-d)' };
 
 // ---------------- Viajes ----------------
 export function trips(s, ctx) {
@@ -161,8 +162,8 @@ export function scenarios(s, ctx) {
   ${r.warnings.map((w) => `<div class="notice warn"><span class="dot"></span><div>${esc(w)}</div></div>`).join('')}
   <div class="notice info"><span class="dot"></span><div>Simulación <b>hipotética</b>: no modifica tus registros. Parte de tu liquidez confirmada de hoy, resta obligaciones y gastos pendientes del mes, y cobra cada sueldo al mes siguiente.</div></div>
   <div class="section-title">Liquidez proyectada · 4 escenarios</div>
-  <div class="card">${lineChart(Object.entries(res).map(([k, x]) => ({ color: SCENARIOS[k].color, strong: k === scen, values: x.months.map((m) => m.liquidity), labels: x.months.map((m) => mlabel(m.month).slice(0, 3)) })))}
-    <div class="legend">${Object.entries(SCENARIOS).map(([k, x]) => `<span><i style="background:${x.color}"></i>${k}: ${fmt(res[k].months[res[k].months.length - 1].liquidity, 'PEN', { compact: true })}</span>`).join('')}</div></div>
+  <div class="card">${lineChart(Object.entries(res).map(([k, x]) => ({ color: SC_TONE[k], strong: k === scen, values: x.months.map((m) => m.liquidity), labels: x.months.map((m) => mlabel(m.month).slice(0, 3)) })))}
+    <div class="legend">${Object.entries(SCENARIOS).map(([k, x]) => `<span><i style="background:${SC_TONE[k]}"></i>${k}: ${fmt(res[k].months[res[k].months.length - 1].liquidity, 'PEN', { compact: true })}</span>`).join('')}</div></div>
   <div class="section-title">Mes a mes (${scen})</div>
   <div class="card flush" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:var(--t-apoyo)" class="num">
     <thead><tr style="color:var(--text-3);text-align:right"><th style="text-align:left;padding:8px">Mes</th><th style="padding:8px 4px">Ingresos</th><th style="padding:8px 4px">Gastos</th><th style="padding:8px 4px">Cuotas</th><th style="padding:8px">Liquidez</th></tr></thead>

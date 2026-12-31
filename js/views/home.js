@@ -18,6 +18,8 @@ import { monthCard, monthClick } from './monthcard.js';
 import { showCategory } from './movements.js';
 import { panoramaCard, openPanorama } from './panorama.js';
 import { alertRow, dueRow } from './rows.js';
+import { glyph, typeAvatar } from '../icons.js';
+import { netWorthChart } from './networth.js';
 
 // Qué secciones plegables dejó abiertas (sobrevive a los redibujos).
 const folds = {};
@@ -104,6 +106,8 @@ export function render(s, ctx) {
     ...al.filter((a) => a.level !== 'crit').map(alertRow),
   ].filter(Boolean);
   const over = da.available < 0;
+  const urgent = al.filter((a) => a.level === 'crit').length;
+  const nw = netWorthChart(s, t, { H: 56 });
 
   return `
   <div class="topbar slim"><div class="brandmark">CAPITAL</div><div class="sub">${fmtDate(t, 'day')} · ${esc(city.city)}${city.source === 'assumed' ? ' (supuesto)' : ''}</div></div>
@@ -112,13 +116,13 @@ export function render(s, ctx) {
     <div class="lead-label">${over ? 'Te pasaste en comidas y transporte' : 'Hoy puedes gastar'}</div>
     <div class="lead-num num ${over ? 'over' : ''}">${fmt(Math.abs(da.available))}</div>
     <div class="lead-note">${over ? 'Según tu presupuesto del mes hasta hoy' : 'En comidas y transporte'}${da.todaySpent ? ` · hoy llevas ${fmt(da.todaySpent)}` : ''}</div>
-    <div class="lead-actions"><button class="solid" data-quick="expense">Registrar gasto</button><button data-quick="income">Ingreso</button></div>
+    <div class="lead-actions"><button class="solid" data-quick="expense">${glyph('expense')}Registrar gasto</button><button data-quick="income">${glyph('income')}Ingreso</button></div>
   </section>
-  <div class="quiet"><button data-quick-paste>Pegar correo</button><button data-go="siri">Siri y botones</button></div>
+  <div class="quiet"><button data-quick-paste>${glyph('mail')}Pegar correo</button><button data-go="siri">${glyph('mic')}Siri y botones</button></div>
 
   ${panoramaCard(s, t)}
 
-  ${tasks.length ? `<div class="section-title">Necesita tu atención</div>
+  ${tasks.length ? `<div class="section-title">Necesita tu atención${urgent ? `<span class="badge crit">${urgent} urgente${urgent > 1 ? 's' : ''}</span>` : ''}</div>
   <div class="list">${tasks.slice(0, 3).join('')}
     ${tasks.length > 3 ? `<details class="more-rows" data-fold="tasks" ${folds.tasks ? 'open' : ''}><summary>${tasks.length - 3} aviso${tasks.length > 4 ? 's' : ''} más</summary>${tasks.slice(3).join('')}</details>` : ''}</div>` : ''}
 
@@ -127,7 +131,7 @@ export function render(s, ctx) {
   <div class="section-title">Próximos pagos <a class="link" href="#/planificacion" data-sub="obligaciones">Ver todos</a></div>
   <div class="list">
     ${obs.length ? obs.slice(0, 3).map((o) => dueRow(o, t, 'data-pay-ob')).join('') : '<div class="empty">No tienes pagos pendientes registrados.</div>'}
-    ${fins.length ? `<a class="row" href="#/planificacion" data-sub="obligaciones"><span class="avatar due-ic">🗓️</span><div class="main"><div class="title">Cuotas ${esc(s.accounts.find((a) => a.id === fins[0].accountId)?.institution || 'de tarjeta')}</div><div class="meta">Desde ${fmtDate(nextM + '-01', 'month')} · terminas en ${esc(finEnd)}</div></div><div class="end"><div class="amount due">${fmt(nextInst)}</div><div class="meta">al mes</div></div></a>` : ''}
+    ${fins.length ? `<a class="row" href="#/planificacion" data-sub="obligaciones">${typeAvatar('payment')}<div class="main"><div class="title">Cuotas ${esc(s.accounts.find((a) => a.id === fins[0].accountId)?.institution || 'de tarjeta')}</div><div class="meta">Desde ${fmtDate(nextM + '-01', 'month')} · terminas en ${esc(finEnd)}</div></div><div class="end"><div class="amount due">${fmt(nextInst)}</div><div class="meta">al mes</div></div></a>` : ''}
   </div>
 
   <div class="section-title">Últimos movimientos <a class="link" href="#/movimientos" data-go="movimientos">Ver todos</a></div>
@@ -143,6 +147,8 @@ export function render(s, ctx) {
     <div><span>Deuda total conocida</span><b class="num" data-anim="p.debt" data-v="${p.debt}">${fmt(p.debt)}</b></div>
     <div class="kv-total"><span>Patrimonio neto ${p.complete ? '' : pendBadge}</span><b class="num" data-anim="nw" data-v="${p.netWorth}">${fmt(p.netWorth)}</b></div>
   </div>
+
+  ${nw ? `<button class="card nw-card" data-go="patrimonio" aria-label="Ver patrimonio"><span class="mm-label">Evolución de tu patrimonio neto${p.complete ? '' : ' (parcial)'}</span>${nw}</button>` : ''}
 
   <div class="section-title">Mirar más lejos</div>
   <div class="folds">

@@ -1,0 +1,76 @@
+/* Identidad visual de CAPITAL: aquí viven TODOS los colores, tamaños, radios y sombras.
+   Los demás archivos solo usan estas variables; ninguno escribe un color suelto.
+   Bloque 1 = lenguaje común, pensado para compartirse con otras apps de la familia (ATLAS).
+   Bloque 2 = lo propio de CAPITAL: para otra app basta con cambiar este bloque.
+   light-dark(claro, oscuro) elige solo según el modo; data-theme en <html> lo fuerza. */
+
+/* ---------- 1. Lenguaje común ---------- */
+:root {
+  color-scheme: light dark;
+  --t-micro: 12px; --t-apoyo: 14px; --t-texto: 16px; --t-seccion: 20px; --t-dato: 24px; --t-titulo: 32px; --t-total: 40px; --t-monto: 48px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+  --num: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --r-sm: 8px; --r-md: 12px; --radius: 14px; --r-lg: 20px; --r-full: 1000px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --tab-h: 64px; --rail-w: 232px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---------- 2. Identidad de CAPITAL ---------- */
+:root {
+  /* Paleta base */
+  --forestal: #103D30; --grafito: #171C21; --champan: #C5AB7C; --marfil: #F5F3EB; --jade: #72B49C; --terracota: #B85A50;
+
+  /* Superficies y texto */
+  --bg: light-dark(var(--marfil), #0E1215);
+  --surface: light-dark(#FFFFFF, var(--grafito));
+  --surface-2: light-dark(#ECE9DE, #242B32);
+  --text: light-dark(var(--grafito), #F0EEE6);
+  --text-2: light-dark(#4C545B, #B1B8BD);
+  --text-3: light-dark(#626A70, #929AA0);
+  --line: light-dark(rgb(23 28 33 / .11), rgb(245 243 235 / .11));
+  --track: light-dark(#E7E4D9, #2B333A);
+
+  --raised: light-dark(#FFFFFF, #36404A);
+  --toast: light-dark(var(--grafito), #EDEAE0); --toast-ink: light-dark(var(--marfil), var(--grafito)); --toast-btn: light-dark(#343C44, #D8D4C6);
+
+  /* Marca y acción */
+  --accent: light-dark(var(--forestal), var(--jade));
+  --accent-ink: light-dark(var(--marfil), #0B1C16);
+  --brand: light-dark(#1B5A47, #8AC5AF);
+  --gold: light-dark(#7A6233, var(--champan)); --gold-fill: var(--champan);
+
+  /* Bloque protagonista (verde en los dos modos) */
+  --lead-bg: light-dark(var(--forestal), #12392D);
+  --lead-ink: var(--marfil); --lead-sub: #BCCFC5; --lead-label: #DCCBA5; --lead-line: rgb(245 243 235 / .16);
+  --lead-bar: #8CC7B1; --lead-warn: #E3BD78; --lead-over: #F2A79B;
+
+  /* Significado: texto · fondo suave · relleno */
+  --exp: light-dark(#A2483F, #E8A297); --exp-bg: light-dark(#F6E7E3, #38231F); --exp-fill: var(--terracota);
+  --inc: light-dark(#1C6B50, #8CCBB4); --inc-bg: light-dark(#E2F0EA, #1A302A); --inc-fill: light-dark(#57A187, var(--jade));
+  --save: light-dark(#7A6233, #D6C093); --save-bg: light-dark(#F3ECDC, #312A1D); --save-fill: var(--champan);
+  --due: light-dark(#3B5A6E, #A5C0D0); --due-bg: light-dark(#E5ECF0, #1F2C35); --due-fill: light-dark(#6F93A8, #6F93A8);
+  --trip: light-dark(#6A5272, #C9B4D0); --trip-bg: light-dark(#EEE7F0, #2C2430); --trip-fill: #9A80A3;
+  --pos: var(--inc); --pos-bg: var(--inc-bg);
+  --neg: light-dark(#A3211B, #FF8D7E); --neg-bg: light-dark(#FAE3DF, #40201C);
+  --warn: light-dark(#80560D, #E6BE72); --warn-bg: light-dark(#F8EDD3, #33290F); --warn-fill: #D29F45;
+  --info-bg: var(--due-bg);
+
+  /* Calendario: dónde estás cada día */
+  --cal-home: light-dark(#D5E8DF, #24443A); --cal-visit: light-dark(#EDE0C4, #493D25);
+  /* Escenarios A–D */
+  --sc-a: light-dark(#B0402F, #C4503E); --sc-b: light-dark(#C08F1E, #BE9028); --sc-c: light-dark(#15795A, #259070); --sc-d: light-dark(#4A6FC0, #7A84D6);
+
+  /* Profundidad */
+  --shadow: 0 0 0 1px light-dark(rgb(23 28 33 / .05), rgb(245 243 235 / .07)), 0 1px 2px light-dark(rgb(23 28 33 / .04), transparent);
+  --shadow-up: 0 -8px 32px light-dark(rgb(23 28 33 / .14), rgb(0 0 0 / .5));
+  --scrim: light-dark(rgb(23 28 33 / .38), rgb(0 0 0 / .6));
+
+  /* Íconos de estado (máscaras: toman el color del texto) */
+  --alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M10.3 3.2a2 2 0 0 1 3.4 0l9 15.3A2 2 0 0 1 21 21.5H3a2 2 0 0 1-1.7-3zM11 8.5v6h2v-6zm0 8v2h2v-2z'/%3E%3C/svg%3E");
+  --clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5.5l3.5 2'/%3E%3C/svg%3E");
+  --info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5.5M12 7.5v.01'/%3E%3C/svg%3E");
+}
